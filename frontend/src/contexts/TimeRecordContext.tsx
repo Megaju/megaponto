@@ -34,6 +34,7 @@ interface TimeRecordContextType {
   locationError: string | null;
   refreshLocation: (opts?: { silent?: boolean }) => Promise<void>;
   lastPunch: TimeRecordResponse | null;
+  pendingCount: number;
 }
 
 const TimeRecordContext = createContext<TimeRecordContextType>({} as TimeRecordContextType);
@@ -101,6 +102,24 @@ export function TimeRecordProvider({ children }: { children: React.ReactNode }) 
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [lastPunch, setLastPunch] = useState<TimeRecordResponse | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  const pendingKey = "pending_time_records";
+
+  const loadPending = () => {
+    try {
+      const raw = localStorage.getItem(pendingKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const savePending = (items: any[]) => {
+    localStorage.setItem(pendingKey, JSON.stringify(items));
+    setPendingCount(items.length);
+  };
 
   const refresh = async () => {
     try {
@@ -149,6 +168,8 @@ export function TimeRecordProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     refresh();
     refreshLocation({ silent: true });
+    const pending = loadPending();
+    setPendingCount(pending.length);
   }, []);
 
   useEffect(() => {
@@ -156,6 +177,31 @@ export function TimeRecordProvider({ children }: { children: React.ReactNode }) 
       refreshLocation({ silent: true });
     }, 30 * 60 * 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  const syncPending = async () => {
+    const items = loadPending();
+    if (items.length === 0) return;
+    const remaining = [];
+    for (const item of items) {
+      try {
+        await timeRecordService.createRecord(item);
+      } catch {
+        remaining.push(item);
+      }
+    }
+    savePending(remaining);
+    if (remaining.length !== items.length) {
+      await refresh();
+    }
+  };
+
+  useEffect(() => {
+    const handleOnline = () => {
+      syncPending();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
   }, []);
 
   const today = format(new Date(), "yyyy-MM-dd");
@@ -173,14 +219,26 @@ export function TimeRecordProvider({ children }: { children: React.ReactNode }) 
       setLocationError(null);
     }
 
-    const response = await timeRecordService.createRecord({
+    const payload = {
       record_type: recordType,
       latitude: location?.latitude ?? null,
       longitude: location?.longitude ?? null,
-    });
-    setLastPunch(response);
-    await refresh();
-    return response;
+    };
+
+    try {
+      const response = await timeRecordService.createRecord(payload);
+      setLastPunch(response);
+      await refresh();
+      return response;
+    } catch (err: any) {
+      if (!navigator.onLine) {
+        const pending = loadPending();
+        pending.push(payload);
+        savePending(pending);
+        throw new Error("Sem conexão. Registro salvo para sincronizar.");
+      }
+      throw err;
+    }
   };
 
   const getNextPunch = (): PunchType | null => {
@@ -197,17 +255,18 @@ export function TimeRecordProvider({ children }: { children: React.ReactNode }) 
       value={{
         records,
         todayRecord,
-      punch,
-      getNextPunch,
-      refresh,
-      loading,
-      error,
-      currentLocation,
-      locationUpdatedAt,
-      locationLoading,
-      locationError,
-      refreshLocation,
-      lastPunch,
+        punch,
+        getNextPunch,
+        refresh,
+        loading,
+        error,
+        currentLocation,
+        locationUpdatedAt,
+        locationLoading,
+        locationError,
+        refreshLocation,
+        lastPunch,
+        pendingCount,
     }}
   >
       {children}

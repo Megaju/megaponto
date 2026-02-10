@@ -31,6 +31,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { DayRecord, useTimeRecord } from "../../contexts/TimeRecordContext";
 import { Employee, employeesService } from "../../services/api/employees";
+import { timeRecordService } from "../../services/api/timeRecords";
 
 const PUNCH_CONFIG = [
   { type: "entrada" as const, label: "Entrada", icon: LoginIcon },
@@ -83,12 +84,28 @@ const DashboardPage: React.FC = () => {
     locationError,
     refreshLocation,
     records,
+    lastPunch,
+    pendingCount,
   } = useTimeRecord();
   const [now, setNow] = useState(new Date());
   const [actionError, setActionError] = useState("");
   const [actionInfo, setActionInfo] = useState("");
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [employeeError, setEmployeeError] = useState("");
+  const [summaryError, setSummaryError] = useState("");
+  const [summaryTotals, setSummaryTotals] = useState<{
+    expected_minutes: number;
+    worked_minutes: number;
+    extra_minutes: number;
+    missing_minutes: number;
+  } | null>(null);
+  const [summaryDaily, setSummaryDaily] = useState<
+    Array<{
+      date: string;
+      extra_minutes: number;
+      missing_minutes: number;
+    }>
+  >([]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -107,6 +124,25 @@ const DashboardPage: React.FC = () => {
       }
     };
     load();
+  }, []);
+
+  useEffect(() => {
+    const loadSummary = async () => {
+      try {
+        const resp = await timeRecordService.summary("month");
+        setSummaryTotals(resp.totals);
+        setSummaryDaily(
+          resp.daily.map((item) => ({
+            date: item.date,
+            extra_minutes: item.extra_minutes,
+            missing_minutes: item.missing_minutes,
+          })),
+        );
+      } catch (err: any) {
+        setSummaryError(err.message || "Erro ao carregar resumo mensal");
+      }
+    };
+    loadSummary();
   }, []);
 
   const nextPunch = getNextPunch();
@@ -334,6 +370,36 @@ const DashboardPage: React.FC = () => {
         }[nextPunch] || null
       : null;
 
+  const scheduleAlert = useMemo(() => {
+    if (!todaySchedule?.start_time) return null;
+    if (todayRecord?.entrada) return null;
+    const toMin = (t: string) => {
+      const [h, m] = t.split(":").map(Number);
+      return h * 60 + m;
+    };
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const startMin = toMin(todaySchedule.start_time);
+    const tolerance = employee?.workSchedule?.tolerance_minutes ?? 0;
+    if (nowMin > startMin + tolerance) {
+      if (todaySchedule.end_time) {
+        const endMin = toMin(todaySchedule.end_time);
+        if (nowMin > endMin + tolerance) {
+          return "Ausência: horário de entrada não registrado.";
+        }
+      }
+      return "Atraso: horário de entrada já passou da tolerância.";
+    }
+    return null;
+  }, [todaySchedule, todayRecord, now, employee]);
+
+  const renderPunchLocation = (key: keyof DayRecord["locations"]) => {
+    if (!todayRecord?.locations || !todayRecord.locations[key]) {
+      return "Sem GPS";
+    }
+    const loc = todayRecord.locations[key]!;
+    return `Lat ${loc.latitude.toFixed(5)} · Lng ${loc.longitude.toFixed(5)}`;
+  };
+
   return (
     <Box sx={{ width: "100%" }}>
       <Stack spacing={3}>
@@ -560,10 +626,92 @@ const DashboardPage: React.FC = () => {
             </Stack>
           </Paper>
         </Box>
+
+        {lastPunch?.record && (
+          <Paper
+            sx={{
+              p: 3,
+              border: "1px solid rgba(245, 158, 11, 0.35)",
+              backgroundColor: "rgba(245, 158, 11, 0.08)",
+            }}
+          >
+            <Typography variant="subtitle1" fontWeight={600}>
+              Alerta de perimetro
+            </Typography>
+            <Typography variant="body2" color="text.secondary" mt={1}>
+              {lastPunch.record.is_within_radius === false
+                ? `Registro fora do perimetro. Distancia: ${
+                    lastPunch.record.distance_meters !== null &&
+                    lastPunch.record.distance_meters !== undefined
+                      ? `${Math.round(lastPunch.record.distance_meters)}m`
+                      : "desconhecida"
+                  } (raio permitido ${
+                    lastPunch.workLocation?.radius !== undefined
+                      ? `${Math.round(lastPunch.workLocation.radius)}m`
+                      : "nao informado"
+                  }).`
+                : "Ultima marcacao registrada dentro do perimetro permitido."}
+            </Typography>
+            {(lastPunch.record.latitude === null ||
+              lastPunch.record.longitude === null) && (
+              <Typography variant="body2" color="warning.main" mt={1}>
+                GPS nao foi capturado nesta marcacao.
+              </Typography>
+            )}
+          </Paper>
+        )}
+
+        <Paper sx={{ p: 3 }}>
+          <Typography variant="subtitle1" fontWeight={600} mb={2}>
+            Registros de hoje
+          </Typography>
+          {todayRecord ? (
+            <Stack spacing={1.5}>
+              {[
+                { key: "entrada", label: "Entrada", value: todayRecord.entrada },
+                {
+                  key: "saidaAlmoco",
+                  label: "Saida almoco",
+                  value: todayRecord.saidaAlmoco,
+                },
+                {
+                  key: "retornoAlmoco",
+                  label: "Retorno almoco",
+                  value: todayRecord.retornoAlmoco,
+                },
+                { key: "saida", label: "Saida", value: todayRecord.saida },
+              ].map((item) => (
+                <Stack
+                  key={item.key}
+                  direction={{ xs: "column", sm: "row" }}
+                  justifyContent="space-between"
+                  alignItems={{ xs: "flex-start", sm: "center" }}
+                  spacing={1}
+                >
+                  <Typography variant="body2" fontWeight={600}>
+                    {item.label}
+                  </Typography>
+                  <Stack alignItems={{ xs: "flex-start", sm: "flex-end" }}>
+                    <Typography variant="body2" color="text.secondary">
+                      {item.value || "--:--"}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {renderPunchLocation(item.key as keyof DayRecord["locations"])}
+                    </Typography>
+                  </Stack>
+                </Stack>
+              ))}
+            </Stack>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              Nenhum registro hoje.
+            </Typography>
+          )}
+        </Paper>
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "repeat(5, 1fr)" },
+            gridTemplateColumns: { xs: "1fr", md: "repeat(6, 1fr)" },
             gap: 2,
           }}
         >
@@ -573,6 +721,22 @@ const DashboardPage: React.FC = () => {
             </Typography>
             <Typography variant="caption" color="text.secondary">
               Banco de horas
+            </Typography>
+          </Paper>
+          <Paper sx={{ p: 3, textAlign: "center" }}>
+            <Typography variant="h6" fontWeight={600}>
+              {fmtHM(summaryTotals?.extra_minutes ?? null)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Extras (mês)
+            </Typography>
+          </Paper>
+          <Paper sx={{ p: 3, textAlign: "center" }}>
+            <Typography variant="h6" fontWeight={600}>
+              {fmtHM(summaryTotals?.missing_minutes ?? null)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Faltas (mês)
             </Typography>
           </Paper>
           <Paper sx={{ p: 3, textAlign: "center" }}>
@@ -621,14 +785,30 @@ const DashboardPage: React.FC = () => {
           </Paper>
         </Box>
 
+        {summaryError && (
+          <Typography align="center" variant="body2" color="error">
+            {summaryError}
+          </Typography>
+        )}
+
         {actionError && (
           <Typography align="center" variant="body2" color="error">
             {actionError}
           </Typography>
         )}
+        {pendingCount > 0 && (
+          <Typography align="center" variant="body2" color="warning.main">
+            {`Você tem ${pendingCount} registro(s) pendente(s) para sincronizar quando voltar a conexão.`}
+          </Typography>
+        )}
         {actionInfo && !actionError && (
           <Typography align="center" variant="body2" color="warning.main">
             {actionInfo}
+          </Typography>
+        )}
+        {scheduleAlert && (
+          <Typography align="center" variant="body2" color="error">
+            {scheduleAlert}
           </Typography>
         )}
 
@@ -651,6 +831,28 @@ const DashboardPage: React.FC = () => {
               <Bar dataKey="trabalhadas" stackId="a" fill="#0a7a2c" />
               <Bar dataKey="extras" stackId="a" fill="#16a34a" />
               <Bar dataKey="faltantes" stackId="a" fill="#f59e0b" />
+            </BarChart>
+          </ResponsiveContainer>
+        </Paper>
+
+        <Paper sx={{ p: 3 }}>
+          <Typography variant="subtitle1" fontWeight={600} mb={2}>
+            Resumo do mês (extras x faltas)
+          </Typography>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart
+              data={summaryDaily.map((item) => ({
+                name: format(parseISO(item.date), "dd/MM"),
+                extras: Math.max(item.extra_minutes / 60, 0),
+                faltas: Math.max(item.missing_minutes / 60, 0),
+              }))}
+            >
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Tooltip />
+              <Bar dataKey="extras" fill="#16a34a" />
+              <Bar dataKey="faltas" fill="#f59e0b" />
             </BarChart>
           </ResponsiveContainer>
         </Paper>

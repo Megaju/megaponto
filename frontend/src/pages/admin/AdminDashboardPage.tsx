@@ -60,6 +60,10 @@ const AdminDashboardPage: React.FC = () => {
   const [logStart, setLogStart] = useState("");
   const [logEnd, setLogEnd] = useState("");
   const [logLoading, setLogLoading] = useState(false);
+  const [logQuery, setLogQuery] = useState("");
+  const [logPage, setLogPage] = useState(1);
+  const [logTotal, setLogTotal] = useState(0);
+  const [logPerPage] = useState(10);
 
   const load = async (params?: {
     date?: string;
@@ -100,20 +104,31 @@ const AdminDashboardPage: React.FC = () => {
     loadLogo();
   }, []);
 
-  const loadLogs = async (params?: { start?: string; end?: string }) => {
+  const loadLogs = async (params?: {
+    start?: string;
+    end?: string;
+    q?: string;
+    page?: number;
+    per_page?: number;
+  }) => {
     try {
       setLogLoading(true);
       const resp = await adminDashboardService.getReprocessLogs(params);
       setReprocessLogs(resp.logs || []);
+      setLogTotal(resp.meta?.total || 0);
+      if (resp.meta?.page) {
+        setLogPage(resp.meta.page);
+      }
     } catch {
       setReprocessLogs([]);
+      setLogTotal(0);
     } finally {
       setLogLoading(false);
     }
   };
 
   useEffect(() => {
-    loadLogs();
+    loadLogs({ page: 1, per_page: logPerPage });
   }, []);
 
   const isRangeActive = Boolean(rangeStart && rangeEnd);
@@ -849,9 +864,23 @@ const AdminDashboardPage: React.FC = () => {
               InputLabelProps={{ shrink: true }}
               sx={{ maxWidth: 220 }}
             />
+            <TextField
+              label="Buscar (nome ou email)"
+              value={logQuery}
+              onChange={(event) => setLogQuery(event.target.value)}
+              sx={{ minWidth: 240 }}
+            />
             <Button
               variant="outlined"
-              onClick={() => loadLogs({ start: logStart, end: logEnd })}
+              onClick={() =>
+                loadLogs({
+                  start: logStart,
+                  end: logEnd,
+                  q: logQuery,
+                  page: 1,
+                  per_page: logPerPage,
+                })
+              }
               disabled={logLoading || !logStart || !logEnd}
             >
               Filtrar
@@ -861,7 +890,8 @@ const AdminDashboardPage: React.FC = () => {
               onClick={() => {
                 setLogStart("");
                 setLogEnd("");
-                loadLogs();
+                setLogQuery("");
+                loadLogs({ page: 1, per_page: logPerPage });
               }}
               disabled={logLoading}
             >
@@ -1005,6 +1035,47 @@ const AdminDashboardPage: React.FC = () => {
               ))}
             </TableBody>
           </Table>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" mt={2}>
+            <Typography variant="caption" color="text.secondary">
+              {logTotal > 0
+                ? `Total: ${logTotal} · Página ${logPage}`
+                : "Sem registros"}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={() =>
+                  loadLogs({
+                    start: logStart,
+                    end: logEnd,
+                    q: logQuery,
+                    page: Math.max(logPage - 1, 1),
+                    per_page: logPerPage,
+                  })
+                }
+                disabled={logLoading || logPage <= 1}
+              >
+                Anterior
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={() =>
+                  loadLogs({
+                    start: logStart,
+                    end: logEnd,
+                    q: logQuery,
+                    page: logPage + 1,
+                    per_page: logPerPage,
+                  })
+                }
+                disabled={logLoading || logPage * logPerPage >= logTotal}
+              >
+                Próxima
+              </Button>
+            </Stack>
+          </Stack>
         </Paper>
       </Stack>
     </Box>

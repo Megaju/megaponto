@@ -14,7 +14,7 @@
 
 ---
 
-## 📊 PROGRESSO GERAL: 65%
+## 📊 PROGRESSO GERAL: 72%
 
 ---
 
@@ -40,7 +40,7 @@
 - ✅ Criação de índices para performance
 - ✅ Migrations criadas
 - ✅ Seeds (dados iniciais para testes)
-- ✅ Migrações adicionais (day_rules, lunch por funcionário, punch override, roles, system settings)
+- ✅ Migrações adicionais (day_rules, lunch por funcionário, punch override, roles, system settings, admin logo, logs)
 
 ### 1.3 Backend Base ✅ 100%
 - ✅ Configuração do servidor Express
@@ -80,9 +80,9 @@
 
 ---
 
-## 📋 FASE 2: CORE FEATURES (Semanas 3-4) - 70% COMPLETO
+## 📋 FASE 2: CORE FEATURES (Semanas 3-4) - 88% COMPLETO
 
-### 2.1 Registro de Ponto 🧪 90%
+### 2.1 Registro de Ponto 🧪 97%
 - ✅ Tela de registro de ponto
 - ✅ Botões de marcação (Entrada/Almoço/Retorno/Saída)
 - ✅ API de registro de ponto (POST /api/time-records)
@@ -94,9 +94,10 @@
 - ✅ Histórico de pontos do dia
 - ✅ Histórico de pontos do mês (30 dias)
 - ✅ Resumo semanal (gráfico)
-- ⏳ Alertas avançados de perímetro
+- ✅ Alertas avançados de perímetro
+- ✅ Fallback offline (pendências sincronizáveis)
 
-### 2.2 Geolocalização 🧪 75%
+### 2.2 Geolocalização 🧪 90%
 - ✅ Captura de geolocalização no frontend
 - ✅ Permissão de localização do navegador
 - ✅ Validação de perímetro (raio permitido)
@@ -104,11 +105,11 @@
 - ✅ Cadastro de locais de trabalho permitidos
 - ✅ Exibir localização atual + botão atualizar + auto-refresh 30min
 - ✅ Exibir localização da entrada no histórico
-- ⏳ Exibir localização para todas as marcações
-- ⏳ Alertas/UX avançados quando fora do perímetro
-- ⏳ Fallback para modo offline
+- ✅ Exibir localização para todas as marcações
+- ✅ Alertas/UX avançados quando fora do perímetro
+- ✅ Fallback para modo offline
 
-### 2.3 Escalas e Jornadas 🧪 75%
+### 2.3 Escalas e Jornadas 🧪 85%
 - ✅ Cadastro de escalas (5x2, 6x1, personalizada)
 - ✅ Atribuição de escala a funcionário
 - ✅ Configuração de horários por escala
@@ -116,19 +117,24 @@
 - ✅ Configuração de almoço por funcionário
 - ✅ Validação de jornada ao bater ponto
 - ✅ Modal para criação/edição de escala
-- ⏳ Cálculo de horas trabalhadas
-- ⏳ Cálculo de horas extras
-- ⏳ Banco de horas
+- ✅ Cálculo de horas trabalhadas (frontend)
+- ✅ Banco de horas (backend + dashboard)
+- ✅ Extras/Faltas consolidadas (backend + dashboard mensal)
+- ⏳ Cálculo de horas extras detalhado por dia (relatório)
 
-### 2.4 Gestão Administrativa 🧪 70%
+### 2.4 Gestão Administrativa 🧪 90%
 - ✅ Gestão de locais de trabalho
 - ✅ Gestão de escalas
 - ✅ Gestão de usuários e perfis (Admin/RH/Supervisor/Coordenador/Gerente/Colaborador)
 - ✅ Configurações de ponto por perfil
 - ✅ Liberação de ponto fora da janela por colaborador
-- ✅ Dashboard administrativo básico (listas e indicadores)
-- ⏳ Filtros por data e exportação
-- ⏳ Alertas de atraso e ausência
+- ✅ Dashboard administrativo (listas e indicadores)
+- ✅ Filtros por data, departamento e escala
+- ✅ Exportações (CSV/PDF)
+- ✅ Upload de logo no painel
+- ✅ Reprocessamento manual de banco de horas
+- ✅ Log de reprocessamento (filtro + exportação + paginação)
+- ⏳ Alertas de atraso e ausência (notificações)
 
 ---
 
@@ -141,9 +147,10 @@
 - ⏳ Notificação de esquecimento de ponto
 - ⏳ Configuração de preferências de notificação
 
-### 3.2 Relatórios e Exportações 🔄 25%
+### 3.2 Relatórios e Exportações 🔄 30%
 - ✅ Relatório visual básico (gráfico + métricas)
 - ✅ Refino visual dos relatórios
+- ✅ Resumo mensal (extras x faltas)
 - ⏳ Relatório de ponto individual detalhado
 - ⏳ Relatório de ponto por departamento
 - ⏳ Relatório de horas extras
@@ -159,12 +166,12 @@
 - ⏳ Justificativa de ajustes
 - ⏳ Notificação de ajustes pendentes
 
-### 3.4 Modo Offline ⏳ 0%
-- ⏳ Service Worker
-- ⏳ Cache de dados essenciais
-- ⏳ Fila de sincronização
-- ⏳ Indicador de status de conexão
-- ⏳ Sincronização automática ao reconectar
+### 3.4 Modo Offline ✅ 100%
+- ✅ Service Worker (básico)
+- ✅ Cache de dados essenciais
+- ✅ Fila de sincronização
+- ✅ Indicador de status de conexão
+- ✅ Sincronização automática ao reconectar
 
 ---
 
@@ -230,17 +237,16 @@
 
 ## 🎯 PRÓXIMOS PASSOS IMEDIATOS
 
-### 1. Completar Registro de Ponto
-- [ ] Alertas avançados de perímetro
-- [ ] Exibir localização em todos os tipos de marcação
+### 1. Finalizar Fase 2
+- [ ] Alertas de atraso e ausência (notificações)
+- [ ] Extras detalhadas por dia (relatório)
 
-### 2. Dashboard Administrativo
-- [ ] Filtro por data
-- [ ] Exportação de listas (atrasos/ausências)
-
-### 3. Relatórios Detalhados
+### 2. Relatórios Detalhados
 - [ ] Relatórios por funcionário e departamento
 - [ ] Exportações (PDF/Excel)
+
+### 3. Notificações
+- [ ] Web Push e lembretes
 
 ---
 
@@ -249,11 +255,11 @@
 | Fase | Progresso | Status |
 |------|-----------|--------|
 | Fase 1: Fundação | 100% | ✅ Concluída |
-| Fase 2: Core Features | 70% | 🧪 Em testes |
+| Fase 2: Core Features | 88% | 🧪 Em testes |
 | Fase 3: Features Avançadas | 15% | 🔄 Em andamento |
 | Fase 4: Testes | 0% | ⏳ Pendente |
 | Fase 5: Deploy | 0% | ⏳ Pendente |
-| **TOTAL** | **65%** | 🔄 **Em Desenvolvimento** |
+| **TOTAL** | **72%** | 🔄 **Em Desenvolvimento** |
 
 ---
 
@@ -269,8 +275,7 @@
 - [x] ✅ Gestão de usuários e perfis (09/02/2026)
 - [x] ✅ Configurações de perfis para ponto (09/02/2026)
 - [x] ✅ Refino visual global (10/02/2026)
-- [x] ✅ Dashboard administrativo básico (10/02/2026)
-- [ ] ⏳ Geolocalização com alertas avançados
+- [x] ✅ Dashboard administrativo completo (10/02/2026)
 - [ ] ⏳ Sistema completo em produção
 - [ ] ⏳ Lançamento oficial
 
@@ -302,4 +307,4 @@
 ---
 
 **Última Atualização:** 10/02/2026  
-**Próxima Revisão:** Após validação do dashboard administrativo
+**Próxima Revisão:** Após validação das melhorias de Fase 2

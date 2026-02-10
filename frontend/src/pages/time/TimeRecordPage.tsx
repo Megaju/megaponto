@@ -22,6 +22,7 @@ import {
   TimeRecordResponse,
 } from "../../services/api/timeRecords";
 import { useAuth } from "../../contexts/AuthContext";
+import { useTimeRecord } from "../../contexts/TimeRecordContext";
 
 const recordTypeLabels: Record<RecordType, string> = {
   entry: "Entrada",
@@ -97,6 +98,7 @@ const buildPerimeterWarning = (response: TimeRecordResponse | null) => {
 const TimeRecordPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { pendingCount } = useTimeRecord();
 
   const [now, setNow] = useState(new Date());
   const [recordsToday, setRecordsToday] = useState<TimeRecord[]>([]);
@@ -252,6 +254,14 @@ const TimeRecordPage: React.FC = () => {
                 )}
                 {error && <Chip label={error} color="error" variant="outlined" />}
               </Stack>
+            )}
+            {pendingCount > 0 && (
+              <Chip
+                sx={{ mt: 2 }}
+                label={`Há ${pendingCount} registro(s) pendente(s) para sincronizar quando voltar a conexão.`}
+                color="warning"
+                variant="outlined"
+              />
             )}
 
             {success && (

@@ -17,5 +17,6 @@ router.post(
 );
 
 router.get('/', authMiddleware, timeRecordsController.list);
+router.get('/summary', authMiddleware, timeRecordsController.summary);
 
 module.exports = router;

@@ -217,6 +217,15 @@ const calculateWorkedMinutes = (records) => {
   return Math.max(end - start - interval, 0);
 };
 
+const groupRecordsByDay = (records) => {
+  return records.reduce((acc, record) => {
+    const key = new Date(record.timestamp).toISOString().slice(0, 10);
+    acc[key] = acc[key] || [];
+    acc[key].push(record);
+    return acc;
+  }, {});
+};
+
 const create = async (req, res, next) => {
   try {
     const errors = validationResult(req);
@@ -424,7 +433,85 @@ const list = async (req, res, next) => {
   }
 };
 
+const summary = async (req, res, next) => {
+  try {
+    const { range = 'month', date } = req.query;
+    const period = parseRange(range, date);
+    if (!period) {
+      return res.status(400).json({ success: false, message: 'Data inválida' });
+    }
+
+    const employee = await Employee.findOne({
+      where: { user_id: req.user.id },
+      include: [{ model: WorkSchedule, as: 'workSchedule' }],
+    });
+    if (!employee) {
+      return res.status(404).json({ success: false, message: 'Funcionário não encontrado' });
+    }
+
+    const records = await TimeRecord.findAll({
+      where: {
+        employee_id: employee.id,
+        timestamp: {
+          [Op.between]: [period.start, period.end],
+        },
+      },
+      order: [['timestamp', 'ASC']],
+    });
+
+    const byDay = groupRecordsByDay(records);
+    const days = Object.keys(byDay).sort();
+    const daily = [];
+
+    let totalExpected = 0;
+    let totalWorked = 0;
+    let totalExtra = 0;
+    let totalMissing = 0;
+
+    days.forEach((dayKey) => {
+      const dayRecords = byDay[dayKey];
+      const day = new Date(dayKey).getDay();
+      const expectedMin = calculateExpectedMinutes(employee.workSchedule, day, employee);
+      const workedMin = calculateWorkedMinutes(dayRecords);
+      const expected = expectedMin !== null ? expectedMin : 0;
+      const worked = workedMin !== null ? workedMin : 0;
+      const extra = Math.max(worked - expected, 0);
+      const missing = Math.max(expected - worked, 0);
+
+      totalExpected += expected;
+      totalWorked += worked;
+      totalExtra += extra;
+      totalMissing += missing;
+
+      daily.push({
+        date: dayKey,
+        expected_minutes: expected,
+        worked_minutes: worked,
+        extra_minutes: extra,
+        missing_minutes: missing,
+      });
+    });
+
+    return res.json({
+      success: true,
+      range,
+      start: period.start,
+      end: period.end,
+      totals: {
+        expected_minutes: totalExpected,
+        worked_minutes: totalWorked,
+        extra_minutes: totalExtra,
+        missing_minutes: totalMissing,
+      },
+      daily,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   create,
   list,
+  summary,
 };

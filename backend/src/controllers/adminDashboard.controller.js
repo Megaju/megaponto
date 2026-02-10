@@ -546,6 +546,10 @@ module.exports = {
   listReprocessLogs: async (req, res, next) => {
     try {
       const range = parseCustomRange(req.query.start, req.query.end);
+      const search = req.query.q ? String(req.query.q).trim() : "";
+      const page = Number(req.query.page || 1);
+      const perPage = Math.min(Number(req.query.per_page || 10), 50);
+      const offset = (page - 1) * perPage;
       const where = {};
       if (range) {
         where.created_at = {
@@ -553,13 +557,43 @@ module.exports = {
         };
       }
 
-      const logs = await ReprocessLog.findAll({
-        include: [{ model: User, as: 'user', attributes: ['id', 'name', 'email'] }],
+      const include = [
+        {
+          model: User,
+          as: 'user',
+          attributes: ['id', 'name', 'email'],
+          ...(search
+            ? {
+                where: {
+                  [Op.or]: [
+                    { name: { [Op.iLike]: `%${search}%` } },
+                    { email: { [Op.iLike]: `%${search}%` } },
+                  ],
+                },
+                required: true,
+              }
+            : { required: false }),
+        },
+      ];
+
+      const { rows, count } = await ReprocessLog.findAndCountAll({
+        include,
         where,
         order: [['created_at', 'DESC']],
-        limit: 50,
+        limit: perPage,
+        offset,
+        distinct: true,
       });
-      return res.json({ success: true, logs });
+
+      return res.json({
+        success: true,
+        logs: rows,
+        meta: {
+          total: count,
+          page,
+          per_page: perPage,
+        },
+      });
     } catch (error) {
       return next(error);
     }

@@ -38,6 +38,26 @@ export interface TimeRecordListResponse {
   records: TimeRecord[];
 }
 
+export interface TimeRecordSummaryResponse {
+  success: boolean;
+  range: "day" | "week" | "month";
+  start: string;
+  end: string;
+  totals: {
+    expected_minutes: number;
+    worked_minutes: number;
+    extra_minutes: number;
+    missing_minutes: number;
+  };
+  daily: Array<{
+    date: string;
+    expected_minutes: number;
+    worked_minutes: number;
+    extra_minutes: number;
+    missing_minutes: number;
+  }>;
+}
+
 export const timeRecordService = {
   async createRecord(payload: {
     record_type: RecordType;
@@ -60,6 +80,20 @@ export const timeRecordService = {
       return response.data;
     } catch (error: any) {
       throw new Error(error.response?.data?.message || "Erro ao carregar registros");
+    }
+  },
+
+  async summary(
+    range: "day" | "week" | "month",
+    date?: string,
+  ): Promise<TimeRecordSummaryResponse> {
+    try {
+      const response = await api.get<TimeRecordSummaryResponse>("/time-records/summary", {
+        params: { range, date },
+      });
+      return response.data;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || "Erro ao carregar resumo");
     }
   },
 };

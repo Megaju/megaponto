@@ -75,6 +75,16 @@ export interface ReprocessLogItem {
   created_at?: string;
 }
 
+export interface ReprocessLogsResponse {
+  success: boolean;
+  logs: ReprocessLogItem[];
+  meta?: {
+    total: number;
+    page: number;
+    per_page: number;
+  };
+}
+
 export const adminDashboardService = {
   async get(params?: { date?: string; start?: string; end?: string }): Promise<AdminDashboardResponse> {
     const response = await api.get<AdminDashboardResponse>("/admin/dashboard", {
@@ -89,11 +99,16 @@ export const adminDashboardService = {
     );
     return response.data;
   },
-  async getReprocessLogs(params?: { start?: string; end?: string }): Promise<{ success: boolean; logs: ReprocessLogItem[] }> {
-    const response = await api.get<{ success: boolean; logs: ReprocessLogItem[] }>(
-      "/admin/reprocess-logs",
-      { params },
-    );
+  async getReprocessLogs(params?: {
+    start?: string;
+    end?: string;
+    q?: string;
+    page?: number;
+    per_page?: number;
+  }): Promise<ReprocessLogsResponse> {
+    const response = await api.get<ReprocessLogsResponse>("/admin/reprocess-logs", {
+      params,
+    });
     return response.data;
   },
 };
