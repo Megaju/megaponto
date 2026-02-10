@@ -110,7 +110,7 @@ function App() {
                       404
                     </Typography>
                     <Typography variant="h6" color="text.secondary" sx={{ mt: 1 }}>
-                      Página não encontrada
+                      Pagina nao encontrada
                     </Typography>
                     <Button
                       variant="contained"
@@ -131,3 +131,4 @@ function App() {
 }
 
 export default App;
+

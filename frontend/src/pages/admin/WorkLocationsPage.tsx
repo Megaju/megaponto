@@ -1,7 +1,7 @@
 // Arquivo: frontend/src/pages/admin/WorkLocationsPage.tsx
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, Divider, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { WorkLocation, workLocationService } from "../../services/api/workLocations";
 
@@ -107,32 +107,53 @@ const WorkLocationsPage: React.FC = () => {
     }
   };
 
+  const cardSx = {
+    p: 2,
+    borderRadius: 3,
+    border: "1px solid",
+    borderColor: "divider",
+    bgcolor: "background.paper",
+    boxShadow: "0 16px 35px rgba(15, 23, 42, 0.08)",
+  };
+
   return (
     <Box sx={{ width: "100%", maxWidth: 1400, mx: "auto" }}>
       <Stack spacing={3}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Box>
-            <Typography variant="h6" fontWeight={600}>
-              Locais Permitidos
+        <Paper sx={{ p: 3, borderRadius: 4, boxShadow: "0 18px 35px rgba(15, 23, 42, 0.08)" }}>
+          <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2}>
+            <Box>
+              <Typography variant="h6" fontWeight={700}>
+                Locais permitidos
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Gerencie enderecos e raios autorizados para marcacoes.
+              </Typography>
+            </Box>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Chip label={`Ativos: ${activeLocations.length}`} />
+              <Chip label={`Inativos: ${inactiveLocations.length}`} variant="outlined" />
+              <Button variant="text" onClick={() => navigate("/")}>
+                Voltar
+              </Button>
+            </Stack>
+          </Stack>
+        </Paper>
+
+        <Paper sx={{ p: 3, borderRadius: 4, boxShadow: "0 16px 32px rgba(15, 23, 42, 0.06)" }}>
+          <Stack spacing={1} mb={2}>
+            <Typography variant="h6" fontWeight={700}>
+              {editingId ? "Editar local" : "Novo local"}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Gerencie os locais e raios de marcação.
+              Informe coordenadas e raio para validar a geolocalizacao.
             </Typography>
-          </Box>
-          <Button variant="text" onClick={() => navigate("/")}>
-            Voltar
-          </Button>
-        </Stack>
-
-        <Paper sx={{ p: 3, border: "1px solid rgba(15,23,42,0.06)" }}>
-          <Typography variant="h6" fontWeight={600} gutterBottom>
-            {editingId ? "Editar Local" : "Novo Local"}
-          </Typography>
+          </Stack>
           {error && (
             <Typography variant="body2" color="error" mb={2}>
               {error}
             </Typography>
           )}
+          <Divider sx={{ mb: 2 }} />
           <Box component="form" onSubmit={handleSubmit}>
             <Box
               sx={{
@@ -153,7 +174,7 @@ const WorkLocationsPage: React.FC = () => {
               </Box>
               <Box sx={{ gridColumn: { xs: "span 12", md: "span 6" } }}>
                 <TextField
-                  label="Endereço (opcional)"
+                  label="Endereco (opcional)"
                   name="address"
                   value={form.address}
                   onChange={handleChange}
@@ -212,9 +233,9 @@ const WorkLocationsPage: React.FC = () => {
             gap: 3,
           }}
         >
-          <Paper sx={{ p: 3, border: "1px solid rgba(15,23,42,0.06)" }}>
+          <Paper sx={{ p: 3, borderRadius: 4, boxShadow: "0 16px 32px rgba(15, 23, 42, 0.06)" }}>
             <Typography variant="h6" fontWeight={600} gutterBottom>
-              Locais Ativos
+              Locais ativos
             </Typography>
             {loading ? (
               <Typography variant="body2" color="text.secondary">
@@ -226,28 +247,23 @@ const WorkLocationsPage: React.FC = () => {
               </Typography>
             ) : (
               <Stack spacing={2}>
-                {activeLocations.map((location) => (
-                  <Paper key={location.id} variant="outlined" sx={{ p: 2 }}>
+                  {activeLocations.map((location) => (
+                    <Paper key={location.id} sx={{ ...cardSx, bgcolor: "rgba(0,149,48,0.04)" }}>
                     <Stack direction="row" justifyContent="space-between" spacing={2}>
                       <Box>
                         <Typography fontWeight={600}>{location.name}</Typography>
                         <Typography variant="body2" color="text.secondary">
-                          {location.address || "Sem endereço"}
+                          {location.address || "Sem endereco"}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          Lat: {location.latitude} · Lng: {location.longitude} · Raio:{" "}
-                          {location.radius}m
+                          Lat: {location.latitude} - Lng: {location.longitude} - Raio: {location.radius}m
                         </Typography>
                       </Box>
                       <Stack spacing={1}>
                         <Button variant="outlined" onClick={() => handleEdit(location)}>
                           Editar
                         </Button>
-                        <Button
-                          variant="outlined"
-                          color="error"
-                          onClick={() => handleDeactivate(location.id)}
-                        >
+                        <Button variant="outlined" color="error" onClick={() => handleDeactivate(location.id)}>
                           Desativar
                         </Button>
                       </Stack>
@@ -258,9 +274,9 @@ const WorkLocationsPage: React.FC = () => {
             )}
           </Paper>
 
-          <Paper sx={{ p: 3, border: "1px solid rgba(15,23,42,0.06)" }}>
+          <Paper sx={{ p: 3, borderRadius: 4, boxShadow: "0 16px 32px rgba(15, 23, 42, 0.06)" }}>
             <Typography variant="h6" fontWeight={600} gutterBottom>
-              Locais Inativos
+              Locais inativos
             </Typography>
             {loading ? (
               <Typography variant="body2" color="text.secondary">
@@ -272,15 +288,14 @@ const WorkLocationsPage: React.FC = () => {
               </Typography>
             ) : (
               <Stack spacing={2}>
-                {inactiveLocations.map((location) => (
-                  <Paper key={location.id} variant="outlined" sx={{ p: 2 }}>
+                  {inactiveLocations.map((location) => (
+                    <Paper key={location.id} sx={cardSx}>
                     <Typography fontWeight={600}>{location.name}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {location.address || "Sem endereço"}
+                      {location.address || "Sem endereco"}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      Lat: {location.latitude} · Lng: {location.longitude} · Raio:{" "}
-                      {location.radius}m
+                      Lat: {location.latitude} - Lng: {location.longitude} - Raio: {location.radius}m
                     </Typography>
                   </Paper>
                 ))}
@@ -294,3 +309,4 @@ const WorkLocationsPage: React.FC = () => {
 };
 
 export default WorkLocationsPage;
+

@@ -1,6 +1,6 @@
 // Arquivo: frontend/src/contexts/TimeRecordContext.tsx
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { timeRecordService, TimeRecord, TimeRecordResponse } from "../services/api/timeRecords";
 
@@ -179,7 +179,7 @@ export function TimeRecordProvider({ children }: { children: React.ReactNode }) 
     return () => clearInterval(interval);
   }, []);
 
-  const syncPending = async () => {
+  const syncPending = useCallback(async () => {
     const items = loadPending();
     if (items.length === 0) return;
     const remaining = [];
@@ -194,7 +194,7 @@ export function TimeRecordProvider({ children }: { children: React.ReactNode }) 
     if (remaining.length !== items.length) {
       await refresh();
     }
-  };
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => {
@@ -202,7 +202,7 @@ export function TimeRecordProvider({ children }: { children: React.ReactNode }) 
     };
     window.addEventListener("online", handleOnline);
     return () => window.removeEventListener("online", handleOnline);
-  }, []);
+  }, [syncPending]);
 
   const today = format(new Date(), "yyyy-MM-dd");
   const todayRecord = useMemo(

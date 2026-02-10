@@ -1,9 +1,10 @@
-// Arquivo: frontend/src/components/layout/AppSidebar.tsx
-
 import React from "react";
 import {
   Avatar,
   Box,
+  Button,
+  Chip,
+  Collapse,
   Divider,
   Drawer,
   List,
@@ -11,35 +12,62 @@ import {
   ListItemIcon,
   ListItemText,
   Stack,
-  Typography,
-  Button,
-  Collapse,
   Tooltip,
+  Typography,
 } from "@mui/material";
-import DashboardIcon from "@mui/icons-material/Dashboard";
-import HistoryIcon from "@mui/icons-material/History";
-import BarChartIcon from "@mui/icons-material/BarChart";
-import LocationOnIcon from "@mui/icons-material/LocationOn";
-import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
-import PeopleIcon from "@mui/icons-material/People";
-import SettingsIcon from "@mui/icons-material/Settings";
-import LogoutIcon from "@mui/icons-material/Logout";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
+import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
+import BarChartRoundedIcon from "@mui/icons-material/BarChartRounded";
+import LocationOnRoundedIcon from "@mui/icons-material/LocationOnRounded";
+import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
+import PeopleRoundedIcon from "@mui/icons-material/PeopleRounded";
+import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
+import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
+import ExpandLessRoundedIcon from "@mui/icons-material/ExpandLessRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 
-const navItems = [
-  { label: "Dashboard", path: "/" },
-  { label: "Histórico", path: "/historico" },
-  { label: "Relatórios", path: "/relatorios" },
+type NavItem = {
+  label: string;
+  path: string;
+  icon: React.ElementType;
+};
+
+const mainNav: NavItem[] = [
+  { label: "Dashboard", path: "/", icon: DashboardRoundedIcon },
+  { label: "Historico", path: "/historico", icon: HistoryRoundedIcon },
+  { label: "Relatorios", path: "/relatorios", icon: BarChartRoundedIcon },
 ];
+
+const adminNav: NavItem[] = [
+  { label: "Dashboard Admin", path: "/admin/dashboard", icon: DashboardRoundedIcon },
+  { label: "Locais Permitidos", path: "/admin/work-locations", icon: LocationOnRoundedIcon },
+  { label: "Escalas", path: "/admin/work-schedules", icon: CalendarMonthRoundedIcon },
+  { label: "Usuarios", path: "/admin/users", icon: PeopleRoundedIcon },
+  { label: "Configuracoes", path: "/admin/settings", icon: TuneRoundedIcon },
+];
+
+const privilegedRoles = ["admin", "hr", "supervisor", "coordinator"];
+
+const normalizeRole = (value?: string) => {
+  if (!value) return "Colaborador";
+  const map: Record<string, string> = {
+    admin: "Administrador",
+    hr: "RH",
+    supervisor: "Supervisor",
+    coordinator: "Coordenador",
+    manager: "Gerente",
+    employee: "Colaborador",
+  };
+  return map[value] || value;
+};
 
 export default function AppSidebar({
   drawerWidth,
   collapsedWidth,
   collapsed,
-  onToggleCollapse,
   mobileOpen,
   onClose,
   variantMobile,
@@ -55,6 +83,7 @@ export default function AppSidebar({
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [adminOpen, setAdminOpen] = React.useState(true);
 
   const initials = user?.name
     ? user.name
@@ -65,242 +94,153 @@ export default function AppSidebar({
         .toUpperCase()
     : "US";
 
-  const [adminOpen, setAdminOpen] = React.useState(true);
+  const handleNavigate = (path: string) => {
+    navigate(path);
+    if (variantMobile) onClose();
+  };
 
-  const drawerContent = (
-    <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <Stack
-        direction="row"
-        spacing={2}
-        alignItems="center"
-        sx={{ p: 2, justifyContent: collapsed ? "center" : "flex-start" }}
+  const renderNavItem = (item: NavItem) => {
+    const selected =
+      location.pathname === item.path ||
+      (item.path !== "/" && location.pathname.startsWith(item.path));
+    const Icon = item.icon;
+    const button = (
+      <ListItemButton
+        key={item.path}
+        selected={selected}
+        onClick={() => handleNavigate(item.path)}
+        sx={{
+          py: 1.1,
+          px: collapsed ? 1 : 1.4,
+          mb: 0.6,
+        }}
       >
-        <Avatar sx={{ bgcolor: "primary.main", width: 38, height: 38 }}>
-          {initials}
-        </Avatar>
-        {!collapsed && (
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="body2" fontWeight={600} noWrap>
-              {user?.name}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap>
-              {user?.role}
-            </Typography>
+        <ListItemIcon sx={{ minWidth: collapsed ? 0 : 38, mr: collapsed ? 0 : 0.5 }}>
+          <Box
+            sx={{
+              width: 30,
+              height: 30,
+              borderRadius: 1.8,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              bgcolor: selected ? "rgba(0,149,48,0.16)" : "rgba(15,31,23,0.06)",
+              color: selected ? "primary.main" : "text.secondary",
+            }}
+          >
+            <Icon sx={{ fontSize: 18 }} />
           </Box>
+        </ListItemIcon>
+        {!collapsed && <ListItemText primary={item.label} />}
+      </ListItemButton>
+    );
+
+    if (collapsed) {
+      return (
+        <Tooltip key={item.path} title={item.label} placement="right">
+          {button}
+        </Tooltip>
+      );
+    }
+    return button;
+  };
+
+  const sidebarContent = (
+    <Box sx={{ height: "100%", display: "flex", flexDirection: "column", px: 1.2, py: 1.2 }}>
+      <Box
+        sx={{
+          borderRadius: 3,
+          border: "1px solid rgba(15,31,23,0.08)",
+          bgcolor: "rgba(255,255,255,0.72)",
+          p: collapsed ? 1 : 1.5,
+          mb: 1.2,
+        }}
+      >
+        <Stack direction={collapsed ? "column" : "row"} spacing={1.2} alignItems="center">
+          <Avatar
+            sx={{
+              width: collapsed ? 38 : 46,
+              height: collapsed ? 38 : 46,
+              bgcolor: "primary.main",
+              fontWeight: 700,
+            }}
+          >
+            {initials}
+          </Avatar>
+          {!collapsed && (
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography variant="body2" fontWeight={700} noWrap>
+                {user?.name || "Usuario"}
+              </Typography>
+              <Chip
+                size="small"
+                label={normalizeRole(user?.role)}
+                sx={{ mt: 0.8, height: 22, fontSize: 11 }}
+              />
+            </Box>
+          )}
+        </Stack>
+      </Box>
+
+      <List disablePadding>
+        {!collapsed && (
+          <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, pb: 0.7 }}>
+            Navegacao
+          </Typography>
         )}
-      </Stack>
-
-      <Divider />
-
-      <List sx={{ px: 1, py: 1 }}>
-        {navItems.map((item) => {
-          const selected =
-            location.pathname === item.path ||
-            (item.path !== "/" && location.pathname.startsWith(item.path));
-          const button = (
-            <ListItemButton
-              key={item.path}
-              selected={selected}
-              onClick={() => {
-                navigate(item.path);
-                if (variantMobile) onClose();
-              }}
-              sx={{
-                borderRadius: 2,
-                mb: 0.5,
-                transition: "all 0.18s ease",
-                "&:hover": {
-                  backgroundColor: "rgba(15,23,42,0.04)",
-                },
-                "&.Mui-selected": {
-                  backgroundColor: "rgba(0,149,48,0.12)",
-                  color: "primary.main",
-                },
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                {item.path === "/" && <DashboardIcon color={selected ? "primary" : "inherit"} />}
-                {item.path === "/historico" && (
-                  <HistoryIcon color={selected ? "primary" : "inherit"} />
-                )}
-                {item.path === "/relatorios" && (
-                  <BarChartIcon color={selected ? "primary" : "inherit"} />
-                )}
-              </ListItemIcon>
-              {!collapsed && <ListItemText primary={item.label} />}
-            </ListItemButton>
-          );
-          return collapsed ? (
-            <Tooltip key={item.path} title={item.label} placement="right">
-              {button}
-            </Tooltip>
-          ) : (
-            button
-          );
-        })}
+        {mainNav.map(renderNavItem)}
       </List>
 
-      {user &&
-        ["admin", "hr", "supervisor", "coordinator"].includes(user.role) && (
+      {user && privilegedRoles.includes(user.role) && (
         <>
-          <Divider />
-          <List sx={{ px: 1, py: 1 }}>
+          <Divider sx={{ my: 1.2 }} />
+          <List disablePadding>
             <ListItemButton
               onClick={() => setAdminOpen((prev) => !prev)}
-              sx={{
-                borderRadius: 2,
-                mb: 0.5,
-                transition: "all 0.18s ease",
-                "&:hover": { backgroundColor: "rgba(15,23,42,0.04)" },
-              }}
+              sx={{ py: 1.1, px: collapsed ? 1 : 1.4, mb: 0.6 }}
             >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                <SettingsIcon />
+              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 38, mr: collapsed ? 0 : 0.5 }}>
+                <Box
+                  sx={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 1.8,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    bgcolor: "rgba(15,31,23,0.06)",
+                    color: "text.secondary",
+                  }}
+                >
+                  <ShieldRoundedIcon sx={{ fontSize: 18 }} />
+                </Box>
               </ListItemIcon>
               {!collapsed && (
                 <>
-                  <ListItemText primary="Administração" />
-                  {adminOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                  <ListItemText primary="Administracao" />
+                  {adminOpen ? <ExpandLessRoundedIcon /> : <ExpandMoreRoundedIcon />}
                 </>
               )}
             </ListItemButton>
+
+            <Collapse in={adminOpen || collapsed} timeout="auto" unmountOnExit>
+              {adminNav.map(renderNavItem)}
+            </Collapse>
           </List>
-          <Collapse in={adminOpen || collapsed} timeout="auto" unmountOnExit>
-            <List sx={{ px: 1, py: 1 }}>
-            <ListItemButton
-              onClick={() => {
-                navigate("/admin/dashboard");
-                if (variantMobile) onClose();
-              }}
-              selected={location.pathname.startsWith("/admin/dashboard")}
-              sx={{
-                borderRadius: 2,
-                mb: 0.5,
-                transition: "all 0.18s ease",
-                "&:hover": {
-                  backgroundColor: "rgba(15,23,42,0.04)",
-                },
-                "&.Mui-selected": {
-                  backgroundColor: "rgba(0,149,48,0.12)",
-                  color: "primary.main",
-                },
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                <DashboardIcon />
-              </ListItemIcon>
-              {!collapsed && <ListItemText primary="Dashboard Admin" />}
-            </ListItemButton>
-            <ListItemButton
-              onClick={() => {
-                navigate("/admin/work-locations");
-                if (variantMobile) onClose();
-              }}
-              selected={location.pathname.startsWith("/admin/work-locations")}
-              sx={{
-                borderRadius: 2,
-                mb: 0.5,
-                transition: "all 0.18s ease",
-                "&:hover": {
-                  backgroundColor: "rgba(15,23,42,0.04)",
-                },
-                "&.Mui-selected": {
-                  backgroundColor: "rgba(0,149,48,0.12)",
-                  color: "primary.main",
-                },
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                <LocationOnIcon />
-              </ListItemIcon>
-              {!collapsed && <ListItemText primary="Locais Permitidos" />}
-            </ListItemButton>
-            <ListItemButton
-              onClick={() => {
-                navigate("/admin/work-schedules");
-                if (variantMobile) onClose();
-              }}
-              selected={location.pathname.startsWith("/admin/work-schedules")}
-              sx={{
-                borderRadius: 2,
-                mb: 0.5,
-                transition: "all 0.18s ease",
-                "&:hover": {
-                  backgroundColor: "rgba(15,23,42,0.04)",
-                },
-                "&.Mui-selected": {
-                  backgroundColor: "rgba(0,149,48,0.12)",
-                  color: "primary.main",
-                },
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                <CalendarMonthIcon />
-              </ListItemIcon>
-              {!collapsed && <ListItemText primary="Escalas" />}
-            </ListItemButton>
-            <ListItemButton
-              onClick={() => {
-                navigate("/admin/users");
-                if (variantMobile) onClose();
-              }}
-              selected={location.pathname.startsWith("/admin/users")}
-              sx={{
-                borderRadius: 2,
-                mb: 0.5,
-                transition: "all 0.18s ease",
-                "&:hover": {
-                  backgroundColor: "rgba(15,23,42,0.04)",
-                },
-                "&.Mui-selected": {
-                  backgroundColor: "rgba(0,149,48,0.12)",
-                  color: "primary.main",
-                },
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                <PeopleIcon />
-              </ListItemIcon>
-              {!collapsed && <ListItemText primary="Usuários" />}
-            </ListItemButton>
-            <ListItemButton
-              onClick={() => {
-                navigate("/admin/settings");
-                if (variantMobile) onClose();
-              }}
-              selected={location.pathname.startsWith("/admin/settings")}
-              sx={{
-                borderRadius: 2,
-                mb: 0.5,
-                transition: "all 0.18s ease",
-                "&:hover": {
-                  backgroundColor: "rgba(15,23,42,0.04)",
-                },
-                "&.Mui-selected": {
-                  backgroundColor: "rgba(0,149,48,0.12)",
-                  color: "primary.main",
-                },
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                <SettingsIcon />
-              </ListItemIcon>
-              {!collapsed && <ListItemText primary="Configurações" />}
-            </ListItemButton>
-          </List>
-          </Collapse>
         </>
       )}
 
-      <Box sx={{ mt: "auto", p: 2 }}>
+      <Box sx={{ mt: "auto", pt: 1 }}>
         <Button
           variant="text"
           color="inherit"
-          startIcon={<LogoutIcon />}
+          startIcon={<LogoutRoundedIcon />}
           onClick={logout}
           sx={{
-            justifyContent: collapsed ? "center" : "flex-start",
             width: "100%",
+            justifyContent: collapsed ? "center" : "flex-start",
+            px: collapsed ? 1 : 1.5,
+            color: "text.secondary",
           }}
         >
           {!collapsed && "Sair"}
@@ -314,16 +254,18 @@ export default function AppSidebar({
       variant={variantMobile ? "temporary" : "permanent"}
       open={variantMobile ? mobileOpen : true}
       onClose={onClose}
+      ModalProps={{ keepMounted: true }}
       sx={{
         width: collapsed ? collapsedWidth : drawerWidth,
         flexShrink: 0,
         "& .MuiDrawer-paper": {
           width: collapsed ? collapsedWidth : drawerWidth,
           boxSizing: "border-box",
+          overflowX: "hidden",
         },
       }}
     >
-      {drawerContent}
+      {sidebarContent}
     </Drawer>
   );
 }

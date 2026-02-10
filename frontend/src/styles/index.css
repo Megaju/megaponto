@@ -2,6 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
 body {
   margin: 0;
+  font-family: "Poppins", "Segoe UI", sans-serif;
+  background-color: #eef2ef;
+  color: #0f1f17;
+}
+
+::selection {
+  background: rgba(0, 149, 48, 0.22);
+  color: #0a1d13;
 }

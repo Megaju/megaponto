@@ -14,7 +14,7 @@
 
 ---
 
-## 📊 PROGRESSO GERAL: 72%
+## 📊 PROGRESSO GERAL: 78%
 
 ---
 
@@ -80,7 +80,7 @@
 
 ---
 
-## 📋 FASE 2: CORE FEATURES (Semanas 3-4) - 88% COMPLETO
+## 📋 FASE 2: CORE FEATURES (Semanas 3-4) - 100% COMPLETO
 
 ### 2.1 Registro de Ponto 🧪 97%
 - ✅ Tela de registro de ponto
@@ -109,7 +109,7 @@
 - ✅ Alertas/UX avançados quando fora do perímetro
 - ✅ Fallback para modo offline
 
-### 2.3 Escalas e Jornadas 🧪 85%
+### 2.3 Escalas e Jornadas ✅ 100%
 - ✅ Cadastro de escalas (5x2, 6x1, personalizada)
 - ✅ Atribuição de escala a funcionário
 - ✅ Configuração de horários por escala
@@ -120,9 +120,9 @@
 - ✅ Cálculo de horas trabalhadas (frontend)
 - ✅ Banco de horas (backend + dashboard)
 - ✅ Extras/Faltas consolidadas (backend + dashboard mensal)
-- ⏳ Cálculo de horas extras detalhado por dia (relatório)
+- ✅ Cálculo de horas extras detalhado por dia (relatório)
 
-### 2.4 Gestão Administrativa 🧪 90%
+### 2.4 Gestão Administrativa ✅ 100%
 - ✅ Gestão de locais de trabalho
 - ✅ Gestão de escalas
 - ✅ Gestão de usuários e perfis (Admin/RH/Supervisor/Coordenador/Gerente/Colaborador)
@@ -130,11 +130,12 @@
 - ✅ Liberação de ponto fora da janela por colaborador
 - ✅ Dashboard administrativo (listas e indicadores)
 - ✅ Filtros por data, departamento e escala
-- ✅ Exportações (CSV/PDF)
+- ✅ Exportação CSV
+- ✅ Exportação PDF
 - ✅ Upload de logo no painel
 - ✅ Reprocessamento manual de banco de horas
 - ✅ Log de reprocessamento (filtro + exportação + paginação)
-- ⏳ Alertas de atraso e ausência (notificações)
+- ✅ Alertas de atraso e ausência (notificações)
 
 ---
 
@@ -237,11 +238,7 @@
 
 ## 🎯 PRÓXIMOS PASSOS IMEDIATOS
 
-### 1. Finalizar Fase 2
-- [ ] Alertas de atraso e ausência (notificações)
-- [ ] Extras detalhadas por dia (relatório)
-
-### 2. Relatórios Detalhados
+### 1. Relatórios Detalhados
 - [ ] Relatórios por funcionário e departamento
 - [ ] Exportações (PDF/Excel)
 
@@ -255,11 +252,11 @@
 | Fase | Progresso | Status |
 |------|-----------|--------|
 | Fase 1: Fundação | 100% | ✅ Concluída |
-| Fase 2: Core Features | 88% | 🧪 Em testes |
+| Fase 2: Core Features | 100% | ✅ Concluída |
 | Fase 3: Features Avançadas | 15% | 🔄 Em andamento |
 | Fase 4: Testes | 0% | ⏳ Pendente |
 | Fase 5: Deploy | 0% | ⏳ Pendente |
-| **TOTAL** | **72%** | 🔄 **Em Desenvolvimento** |
+| **TOTAL** | **78%** | 🔄 **Em Desenvolvimento** |
 
 ---
 

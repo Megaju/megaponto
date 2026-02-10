@@ -1,72 +1,104 @@
-// Arquivo: frontend/src/components/layout/AppLayout.tsx
-
-import React, { ReactNode, useState } from "react";
-import {
-  AppBar,
-  Box,
-  Container,
-  IconButton,
-  Toolbar,
-  Typography,
-  useMediaQuery,
-} from "@mui/material";
+import React, { ReactNode, useEffect, useMemo, useState } from "react";
+import { AppBar, Box, Chip, IconButton, Stack, Toolbar, Typography, useMediaQuery } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
 import ViewSidebarIcon from "@mui/icons-material/ViewSidebar";
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { useTheme } from "@mui/material/styles";
+import { useLocation } from "react-router-dom";
 import AppSidebar from "./AppSidebar";
 
-const drawerWidth = 260;
-const collapsedWidth = 80;
+const drawerWidth = 290;
+const collapsedWidth = 92;
+
+const PAGE_LABELS: Record<string, string> = {
+  "/": "Painel do colaborador",
+  "/historico": "Historico de registros",
+  "/relatorios": "Relatorios",
+  "/admin/dashboard": "Dashboard administrativo",
+  "/admin/work-locations": "Locais permitidos",
+  "/admin/work-schedules": "Escalas e jornadas",
+  "/admin/users": "Usuarios e perfis",
+  "/admin/settings": "Configuracoes",
+};
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const theme = useTheme();
+  const location = useLocation();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [now, setNow] = useState(new Date());
 
-  const handleDrawerToggle = () => {
-    setMobileOpen((prev) => !prev);
-  };
+  const pageTitle = useMemo(() => {
+    if (PAGE_LABELS[location.pathname]) return PAGE_LABELS[location.pathname];
+    const dynamicAdmin = Object.keys(PAGE_LABELS).find(
+      (key) => key !== "/" && location.pathname.startsWith(key),
+    );
+    if (dynamicAdmin) return PAGE_LABELS[dynamicAdmin];
+    return "Sistema de ponto";
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        minHeight: "100vh",
-        background: "#f5f7f5",
-      }}
-    >
+    <Box sx={{ display: "flex", minHeight: "100vh", backgroundColor: "background.default" }}>
       <AppBar
         position="fixed"
         color="transparent"
         elevation={0}
-        sx={(theme) => ({
-          zIndex: theme.zIndex.drawer + 1,
+        sx={{
+          zIndex: (t) => t.zIndex.drawer + 1,
           ml: { xs: 0, md: collapsed ? `${collapsedWidth}px` : `${drawerWidth}px` },
           width: {
             xs: "100%",
             md: `calc(100% - ${collapsed ? collapsedWidth : drawerWidth}px)`,
           },
-        })}
+        }}
       >
-        <Toolbar>
-          {isMobile && (
-            <IconButton onClick={handleDrawerToggle} edge="start" sx={{ mr: 1 }}>
-              <MenuIcon />
-            </IconButton>
-          )}
-          {!isMobile && (
-            <IconButton
-              onClick={() => setCollapsed((prev) => !prev)}
-              edge="start"
-              sx={{ mr: 1 }}
-            >
-              <ViewSidebarIcon />
-            </IconButton>
-          )}
-          <Typography variant="h6" fontWeight={600}>
-            Registro de Ponto
-          </Typography>
+        <Toolbar sx={{ minHeight: { xs: 68, md: 74 }, px: { xs: 1, md: 2 } }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1, minWidth: 0 }}>
+            {isMobile ? (
+              <IconButton onClick={() => setMobileOpen((prev) => !prev)} edge="start" aria-label="abrir menu">
+                <MenuIcon />
+              </IconButton>
+            ) : (
+              <IconButton onClick={() => setCollapsed((prev) => !prev)} edge="start" aria-label="alternar menu">
+                <ViewSidebarIcon />
+              </IconButton>
+            )}
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.2 }}>
+                Plataforma
+              </Typography>
+              <Typography
+                variant="h6"
+                sx={{
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  lineHeight: 1.2,
+                }}
+              >
+                {pageTitle}
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Chip
+            icon={<CalendarMonthIcon sx={{ color: "inherit !important" }} />}
+            label={format(now, "dd/MM/yyyy HH:mm", { locale: ptBR })}
+            sx={{
+              bgcolor: "rgba(0,149,48,0.10)",
+              color: "primary.dark",
+              border: "1px solid rgba(0,149,48,0.20)",
+              fontWeight: 700,
+            }}
+          />
         </Toolbar>
       </AppBar>
 
@@ -80,24 +112,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         variantMobile={isMobile}
       />
 
-      <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <Toolbar />
+      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+        <Toolbar sx={{ minHeight: { xs: 68, md: 74 } }} />
         <Box
           sx={{
-            py: { xs: 3, md: 4 },
-            px: { xs: 2, md: 4 },
-            flex: 1,
+            px: { xs: 1.5, sm: 2.5, md: 3.5 },
+            py: { xs: 2, md: 3 },
             width: "100%",
-            animation: "fadeInUp 0.45s ease",
-            "@keyframes fadeInUp": {
-              from: { opacity: 0, transform: "translateY(8px)" },
-              to: { opacity: 1, transform: "translateY(0)" },
-            },
+            flex: 1,
           }}
         >
-          <Box sx={{ maxWidth: 1400, mx: "auto", width: "100%" }}>
-            {children}
-          </Box>
+          <Box sx={{ width: "100%", maxWidth: 1520, mx: "auto" }}>{children}</Box>
         </Box>
       </Box>
     </Box>

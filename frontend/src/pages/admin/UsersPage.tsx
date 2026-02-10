@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Avatar,
   Box,
   Button,
   Chip,
+  Divider,
   FormControl,
   InputLabel,
   MenuItem,
@@ -35,6 +37,26 @@ const UsersPage: React.FC = () => {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<UserRole | "all">("all");
+  const heroSx = {
+    p: 3,
+    borderRadius: 4,
+    boxShadow: "0 18px 35px rgba(15, 23, 42, 0.08)",
+  };
+  const panelSx = {
+    p: 3,
+    borderRadius: 4,
+    boxShadow: "0 16px 32px rgba(15, 23, 42, 0.06)",
+  };
+  const cardSx = {
+    p: 2,
+    borderRadius: 3,
+    border: "1px solid",
+    borderColor: "divider",
+    bgcolor: "background.paper",
+    boxShadow: "0 12px 24px rgba(15, 23, 42, 0.06)",
+    transition: "transform 0.2s ease, box-shadow 0.2s ease",
+    "&:hover": { transform: "translateY(-2px)", boxShadow: 4 },
+  };
 
   const loadUsers = async () => {
     try {
@@ -42,7 +64,7 @@ const UsersPage: React.FC = () => {
       const resp = await usersService.list();
       setUsers(resp.users);
     } catch (err: any) {
-      setError(err.message || "Erro ao carregar usuários");
+      setError(err.message || "Erro ao carregar usuarios");
     } finally {
       setLoading(false);
     }
@@ -97,27 +119,36 @@ const UsersPage: React.FC = () => {
     return <Chip label={label} size="small" variant="outlined" />;
   };
 
+  const totalActive = useMemo(() => users.filter((u) => u.is_active).length, [users]);
+  const totalInactive = useMemo(() => users.filter((u) => !u.is_active).length, [users]);
+
   return (
     <Box sx={{ width: "100%", maxWidth: 1400, mx: "auto" }}>
       <Stack spacing={3}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Box>
-            <Typography variant="h6" fontWeight={600}>
-              Gestão de Usuários
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Defina perfis e status de acesso para colaboradores.
-            </Typography>
-          </Box>
-          <Button variant="text" onClick={() => navigate("/")}>
-            Voltar
-          </Button>
-        </Stack>
+        <Paper sx={heroSx}>
+          <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2}>
+            <Box>
+              <Typography variant="h6" fontWeight={700}>
+                Gestao de usuarios
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Defina perfis e status de acesso para colaboradores.
+              </Typography>
+            </Box>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Chip label={`Ativos: ${totalActive}`} />
+              <Chip label={`Inativos: ${totalInactive}`} variant="outlined" />
+              <Button variant="text" onClick={() => navigate("/")}>
+                Voltar
+              </Button>
+            </Stack>
+          </Stack>
+        </Paper>
 
-        <Paper sx={{ p: 3, border: "1px solid rgba(15,23,42,0.06)" }}>
+        <Paper sx={panelSx}>
           <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
             <TextField
-              label="Buscar por nome, e-mail ou código"
+              label="Buscar por nome, email ou codigo"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               fullWidth
@@ -140,7 +171,7 @@ const UsersPage: React.FC = () => {
           </Stack>
         </Paper>
 
-        <Paper sx={{ p: 3, border: "1px solid rgba(15,23,42,0.06)" }}>
+        <Paper sx={panelSx}>
           {error && (
             <Typography variant="body2" color="error" mb={2}>
               {error}
@@ -148,39 +179,57 @@ const UsersPage: React.FC = () => {
           )}
           {loading ? (
             <Typography variant="body2" color="text.secondary">
-              Carregando usuários...
+              Carregando usuarios...
             </Typography>
           ) : filteredUsers.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
-              Nenhum usuário encontrado.
+              Nenhum usuario encontrado.
             </Typography>
           ) : (
             <Stack spacing={2}>
               {filteredUsers.map((item) => {
                 const isSelf = item.id === user?.id;
+                const initials = item.name
+                  .split(" ")
+                  .map((p) => p[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase();
                 return (
-                  <Paper key={item.id} variant="outlined" sx={{ p: 2 }}>
+                  <Paper key={item.id} sx={cardSx}>
                     <Stack spacing={2}>
                       <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                        <Box sx={{ flex: 1 }}>
-                          <Typography fontWeight={600}>{item.name}</Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {item.email}
-                          </Typography>
-                          <Stack direction="row" spacing={1} mt={1} flexWrap="wrap">
-                            {renderRoleChip(item.role)}
-                            {!item.is_active && (
-                              <Chip label="Inativo" size="small" color="warning" />
-                            )}
-                            {item.employee?.employee_code && (
-                              <Chip
-                                label={`Código: ${item.employee.employee_code}`}
-                                size="small"
-                                variant="outlined"
-                              />
-                            )}
-                          </Stack>
-                        </Box>
+                        <Stack direction="row" spacing={2} sx={{ flex: 1 }}>
+                          <Avatar
+                            sx={{
+                              bgcolor: "primary.main",
+                              width: 48,
+                              height: 48,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {initials}
+                          </Avatar>
+                          <Box>
+                            <Typography fontWeight={600}>{item.name}</Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {item.email}
+                            </Typography>
+                            <Stack direction="row" spacing={1} mt={1} flexWrap="wrap">
+                              {renderRoleChip(item.role)}
+                              {!item.is_active && (
+                                <Chip label="Inativo" size="small" color="warning" />
+                              )}
+                              {item.employee?.employee_code && (
+                                <Chip
+                                  label={`Codigo: ${item.employee.employee_code}`}
+                                  size="small"
+                                  variant="outlined"
+                                />
+                              )}
+                            </Stack>
+                          </Box>
+                        </Stack>
 
                         <Box sx={{ minWidth: 220 }}>
                           <FormControl fullWidth>
@@ -202,12 +251,7 @@ const UsersPage: React.FC = () => {
                           </FormControl>
                         </Box>
 
-                        <Stack
-                          direction="row"
-                          alignItems="center"
-                          spacing={1}
-                          sx={{ minWidth: 160 }}
-                        >
+                        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 160 }}>
                           <Typography variant="body2" color="text.secondary">
                             Ativo
                           </Typography>
@@ -220,18 +264,21 @@ const UsersPage: React.FC = () => {
                       </Stack>
 
                       {item.employee && (
-                        <Stack direction="row" spacing={2} flexWrap="wrap">
-                          {item.employee.department && (
-                            <Typography variant="caption" color="text.secondary">
-                              Dept: {item.employee.department}
-                            </Typography>
-                          )}
-                          {item.employee.position && (
-                            <Typography variant="caption" color="text.secondary">
-                              Cargo: {item.employee.position}
-                            </Typography>
-                          )}
-                        </Stack>
+                        <>
+                          <Divider />
+                          <Stack direction="row" spacing={2} flexWrap="wrap">
+                            {item.employee.department && (
+                              <Typography variant="caption" color="text.secondary">
+                                Dept: {item.employee.department}
+                              </Typography>
+                            )}
+                            {item.employee.position && (
+                              <Typography variant="caption" color="text.secondary">
+                                Cargo: {item.employee.position}
+                              </Typography>
+                            )}
+                          </Stack>
+                        </>
                       )}
                     </Stack>
                   </Paper>

@@ -86,7 +86,13 @@ export interface ReprocessLogsResponse {
 }
 
 export const adminDashboardService = {
-  async get(params?: { date?: string; start?: string; end?: string }): Promise<AdminDashboardResponse> {
+  async get(params?: {
+    date?: string;
+    start?: string;
+    end?: string;
+    department?: string;
+    schedule_id?: string;
+  }): Promise<AdminDashboardResponse> {
     const response = await api.get<AdminDashboardResponse>("/admin/dashboard", {
       params,
     });

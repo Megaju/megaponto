@@ -403,20 +403,53 @@ const DashboardPage: React.FC = () => {
   return (
     <Box sx={{ width: "100%" }}>
       <Stack spacing={3}>
-        <Paper sx={{ p: 4, textAlign: "center" }}>
-          <Typography variant="body2" color="text.secondary">
-            {format(now, "EEEE, dd 'de' MMMM", { locale: ptBR })}
-          </Typography>
-          <Typography variant="h4" fontWeight={600} mt={0.5}>
-            {getGreeting()}, {firstName}
-          </Typography>
-          <Typography
-            variant="h2"
-            fontWeight={300}
-            sx={{ fontVariantNumeric: "tabular-nums" }}
+        <Paper sx={{ p: { xs: 2.5, md: 3.5 } }}>
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            spacing={2}
+            justifyContent="space-between"
+            alignItems={{ xs: "flex-start", md: "center" }}
           >
-            {format(now, "HH:mm:ss")}
-          </Typography>
+            <Box>
+              <Typography variant="body2" color="text.secondary">
+                {format(now, "EEEE, dd 'de' MMMM", { locale: ptBR })}
+              </Typography>
+              <Typography variant="h4" mt={0.4}>
+                {getGreeting()}, {firstName}
+              </Typography>
+              <Typography
+                variant="h2"
+                fontWeight={300}
+                sx={{ fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}
+              >
+                {format(now, "HH:mm:ss")}
+              </Typography>
+            </Box>
+
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }}>
+              <Chip
+                label={`Banco de horas: ${formatBalance(employee?.hours_balance)}`}
+                sx={{
+                  px: 1,
+                  bgcolor: "rgba(0,149,48,0.12)",
+                  border: "1px solid rgba(0,149,48,0.24)",
+                }}
+              />
+              <Chip
+                label={
+                  nextPunchLabel && nextPunchTime
+                    ? `Proxima: ${nextPunchLabel} ${nextPunchTime}`
+                    : "Sem marcacoes pendentes"
+                }
+                sx={{
+                  px: 1,
+                  bgcolor: "rgba(15,31,23,0.06)",
+                  color: "text.primary",
+                  border: "1px solid rgba(15,31,23,0.12)",
+                }}
+              />
+            </Stack>
+          </Stack>
         </Paper>
 
         <Box
@@ -426,7 +459,7 @@ const DashboardPage: React.FC = () => {
             gap: 2,
           }}
         >
-          <Paper sx={{ p: 3 }}>
+          <Paper sx={{ p: 3, bgcolor: "rgba(255,255,255,0.84)" }}>
             <Stack
               direction={{ xs: "column", md: "row" }}
               spacing={3}
@@ -438,7 +471,7 @@ const DashboardPage: React.FC = () => {
                   width: 96,
                   height: 96,
                   fontSize: 36,
-                  boxShadow: "0 8px 18px rgba(0,0,0,0.12)",
+                  boxShadow: "0 12px 26px rgba(0,149,48,0.24)",
                 }}
               >
                 {initials}
@@ -471,7 +504,7 @@ const DashboardPage: React.FC = () => {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 3 }}>
+          <Paper sx={{ p: 3, bgcolor: "rgba(255,255,255,0.84)" }}>
             <Typography variant="subtitle1" fontWeight={600}>
               Escala de hoje
             </Typography>
@@ -481,14 +514,14 @@ const DashboardPage: React.FC = () => {
                   Entrada: <strong>{todaySchedule.start_time}</strong>
                 </Typography>
                 <Typography variant="body2">
-                  Almo?o:{" "}
+                  Almoço:{" "}
                   <strong>
-                    {todaySchedule.lunch_start || "--:--"} ?{" "}
+                    {todaySchedule.lunch_start || "--:--"} -{" "}
                     {todaySchedule.lunch_end || "--:--"}
                   </strong>
                 </Typography>
                 <Typography variant="body2">
-                  Sa?da: <strong>{todaySchedule.end_time}</strong>
+                  Saída: <strong>{todaySchedule.end_time}</strong>
                 </Typography>
               </Stack>
             ) : (

@@ -9,6 +9,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   FormControl,
   FormControlLabel,
   InputLabel,
@@ -46,7 +47,7 @@ const emptyForm = {
   >,
 };
 
-const dayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const dayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"];
 
 const WorkSchedulesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -64,6 +65,26 @@ const WorkSchedulesPage: React.FC = () => {
   const [overrideEdits, setOverrideEdits] = useState<
     Record<string, { until: string; reason: string }>
   >({});
+  const heroSx = {
+    p: 3,
+    borderRadius: 4,
+    boxShadow: "0 18px 35px rgba(15, 23, 42, 0.08)",
+  };
+  const panelSx = {
+    p: 3,
+    borderRadius: 4,
+    boxShadow: "0 16px 32px rgba(15, 23, 42, 0.06)",
+  };
+  const cardSx = {
+    p: 2,
+    borderRadius: 3,
+    border: "1px solid",
+    borderColor: "divider",
+    bgcolor: "background.paper",
+    boxShadow: "0 12px 24px rgba(15, 23, 42, 0.06)",
+    transition: "transform 0.2s ease, box-shadow 0.2s ease",
+    "&:hover": { transform: "translateY(-2px)", boxShadow: 4 },
+  };
 
   const scheduleOptions = useMemo(
     () => schedules.map((s) => ({ label: s.name, value: s.id })),
@@ -206,7 +227,7 @@ const WorkSchedulesPage: React.FC = () => {
       await employeesService.updateWorkSchedule(employeeId, scheduleId);
       await loadData();
     } catch (err: any) {
-      setError(err.message || "Erro ao atualizar escala do funcionário");
+      setError(err.message || "Erro ao atualizar escala do funcionario");
     }
   };
 
@@ -239,7 +260,7 @@ const WorkSchedulesPage: React.FC = () => {
         return next;
       });
     } catch (err: any) {
-      setError(err.message || "Erro ao atualizar almoço");
+      setError(err.message || "Erro ao atualizar almoco");
     }
   };
 
@@ -251,7 +272,7 @@ const WorkSchedulesPage: React.FC = () => {
       });
       await loadData();
     } catch (err: any) {
-      setError(err.message || "Erro ao limpar almoço");
+      setError(err.message || "Erro ao limpar almoco");
     }
   };
 
@@ -310,40 +331,48 @@ const WorkSchedulesPage: React.FC = () => {
       await employeesService.clearPunchOverride(employee.id);
       await loadData();
     } catch (err: any) {
-      setError(err.message || "Erro ao remover liberação");
+      setError(err.message || "Erro ao remover liberacao");
     }
   };
 
   return (
     <Box sx={{ width: "100%", maxWidth: 1400, mx: "auto" }}>
       <Stack spacing={3}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Box>
-            <Typography variant="h6" fontWeight={600}>
-              Escalas e Jornadas
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Crie escalas e atribua aos funcionários.
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            <Button
-              variant="outlined"
-              onClick={() => {
-                resetForm();
-                setFormOpen(true);
-              }}
-            >
-              Nova escala
-            </Button>
-            <Button variant="text" onClick={() => navigate("/")}>
-              Voltar
-            </Button>
+        <Paper sx={heroSx}>
+          <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2}>
+            <Box>
+              <Typography variant="h6" fontWeight={700}>
+                Escalas e jornadas
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Crie escalas, personalize dias e atribua aos funcionarios.
+              </Typography>
+            </Box>
+            <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                onClick={() => {
+                  resetForm();
+                  setFormOpen(true);
+                }}
+              >
+                Nova escala
+              </Button>
+              <Button variant="text" onClick={() => navigate("/")}>
+                Voltar
+              </Button>
+            </Stack>
           </Stack>
-        </Stack>
+        </Paper>
 
-        <Dialog open={formOpen} onClose={() => setFormOpen(false)} maxWidth="md" fullWidth>
-          <DialogTitle>{editingId ? "Editar Escala" : "Nova Escala"}</DialogTitle>
+        <Dialog
+          open={formOpen}
+          onClose={() => setFormOpen(false)}
+          maxWidth="md"
+          fullWidth
+          PaperProps={{ sx: { borderRadius: 4, boxShadow: "0 24px 40px rgba(15, 23, 42, 0.18)" } }}
+        >
+          <DialogTitle>{editingId ? "Editar escala" : "Nova escala"}</DialogTitle>
           <DialogContent dividers>
             {error && (
               <Typography variant="body2" color="error" mb={2}>
@@ -408,9 +437,9 @@ const WorkSchedulesPage: React.FC = () => {
 
                 {[
                   { label: "Entrada", name: "start_time" },
-                  { label: "Saída", name: "end_time" },
-                  { label: "Início do almoço", name: "lunch_start" },
-                  { label: "Fim do almoço", name: "lunch_end" },
+                  { label: "Saida", name: "end_time" },
+                  { label: "Inicio do almoco", name: "lunch_start" },
+                  { label: "Fim do almoco", name: "lunch_end" },
                 ].map((field) => (
                   <Box key={field.name} sx={{ gridColumn: { xs: "span 12", md: "span 3" } }}>
                     <TextField
@@ -427,7 +456,7 @@ const WorkSchedulesPage: React.FC = () => {
 
                 <Box sx={{ gridColumn: { xs: "span 12", md: "span 4" } }}>
                   <TextField
-                    label="Tolerância (min)"
+                    label="Tolerancia (min)"
                     name="tolerance_minutes"
                     value={form.tolerance_minutes}
                     onChange={handleChange}
@@ -456,7 +485,7 @@ const WorkSchedulesPage: React.FC = () => {
                         }
                       />
                     }
-                    label="Sábados alternados"
+                    label="Sabados alternados"
                   />
                 </Box>
 
@@ -470,7 +499,7 @@ const WorkSchedulesPage: React.FC = () => {
                         }
                       />
                     }
-                    label="Usar horários por dia da semana"
+                    label="Usar horarios por dia da semana"
                   />
                 </Box>
 
@@ -503,21 +532,21 @@ const WorkSchedulesPage: React.FC = () => {
                               InputLabelProps={{ shrink: true }}
                             />
                             <TextField
-                              label="Saída"
+                              label="Saida"
                               type="time"
                               value={form.day_rules[day]?.end_time || ""}
                               onChange={(e) => updateDayRule(day, "end_time", e.target.value)}
                               InputLabelProps={{ shrink: true }}
                             />
                             <TextField
-                              label="Início do almoço"
+                              label="Inicio do almoco"
                               type="time"
                               value={form.day_rules[day]?.lunch_start || ""}
                               onChange={(e) => updateDayRule(day, "lunch_start", e.target.value)}
                               InputLabelProps={{ shrink: true }}
                             />
                             <TextField
-                              label="Fim do almoço"
+                              label="Fim do almoco"
                               type="time"
                               value={form.day_rules[day]?.lunch_end || ""}
                               onChange={(e) => updateDayRule(day, "lunch_end", e.target.value)}
@@ -555,7 +584,7 @@ const WorkSchedulesPage: React.FC = () => {
             gap: 3,
           }}
         >
-          <Paper sx={{ p: 3 }}>
+          <Paper sx={panelSx}>
             <Typography variant="h6" fontWeight={600} gutterBottom>
               Escalas cadastradas
             </Typography>
@@ -570,20 +599,12 @@ const WorkSchedulesPage: React.FC = () => {
             ) : (
               <Stack spacing={2}>
                 {schedules.map((schedule) => (
-                  <Paper
-                    key={schedule.id}
-                    variant="outlined"
-                    sx={{
-                      p: 2,
-                      transition: "transform 0.2s ease, box-shadow 0.2s ease",
-                      "&:hover": { transform: "translateY(-2px)", boxShadow: 4 },
-                    }}
-                  >
+                  <Paper key={schedule.id} sx={cardSx}>
                     <Stack direction="row" justifyContent="space-between" spacing={2}>
                       <Box>
                         <Typography fontWeight={600}>{schedule.name}</Typography>
                         <Typography variant="body2" color="text.secondary">
-                          {schedule.type} · {schedule.weekly_hours}h/semana
+                          {schedule.type} - {schedule.weekly_hours}h/semana
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
                           Dias: {schedule.work_days.map((d) => dayLabels[d]).join(", ")}
@@ -604,9 +625,9 @@ const WorkSchedulesPage: React.FC = () => {
             )}
           </Paper>
 
-          <Paper sx={{ p: 3 }}>
+          <Paper sx={panelSx}>
             <Typography variant="h6" fontWeight={600} gutterBottom>
-              Atribuir escala e almoço por funcionário
+              Atribuir escala e almoco por funcionario
             </Typography>
             {loading ? (
               <Typography variant="body2" color="text.secondary">
@@ -614,20 +635,12 @@ const WorkSchedulesPage: React.FC = () => {
               </Typography>
             ) : employees.length === 0 ? (
               <Typography variant="body2" color="text.secondary">
-                Nenhum funcionário encontrado.
+                Nenhum funcionario encontrado.
               </Typography>
             ) : (
               <Stack spacing={2}>
                 {employees.map((employee) => (
-                  <Paper
-                    key={employee.id}
-                    variant="outlined"
-                    sx={{
-                      p: 2,
-                      transition: "transform 0.2s ease, box-shadow 0.2s ease",
-                      "&:hover": { transform: "translateY(-2px)", boxShadow: 4 },
-                    }}
-                  >
+                  <Paper key={employee.id} sx={cardSx}>
                     <Stack spacing={2}>
                       <Box>
                         <Typography fontWeight={600}>{employee.user?.name}</Typography>
@@ -663,7 +676,7 @@ const WorkSchedulesPage: React.FC = () => {
                         }}
                       >
                         <TextField
-                          label="Almoço (saída)"
+                          label="Almoco (saida)"
                           type="time"
                           value={
                             employeeLunchEdits[employee.id]?.lunch_start ??
@@ -675,7 +688,7 @@ const WorkSchedulesPage: React.FC = () => {
                           InputLabelProps={{ shrink: true }}
                         />
                         <TextField
-                          label="Almoço (retorno)"
+                          label="Almoco (retorno)"
                           type="time"
                           value={
                             employeeLunchEdits[employee.id]?.lunch_end ??
@@ -697,17 +710,19 @@ const WorkSchedulesPage: React.FC = () => {
                         </Button>
                       </Stack>
 
+                      <Divider />
+
                       <Box>
                         <Typography variant="subtitle2" gutterBottom>
-                          Liberação para bater ponto fora da janela
+                          Liberacao para bater ponto fora da janela
                         </Typography>
                         {employee.punch_override_until ? (
                           <Typography variant="body2" color="text.secondary" mb={1}>
-                            Ativo até: {new Date(employee.punch_override_until).toLocaleString()}
+                            Ativo ate: {new Date(employee.punch_override_until).toLocaleString()}
                           </Typography>
                         ) : (
                           <Typography variant="body2" color="text.secondary" mb={1}>
-                            Nenhuma liberação ativa.
+                            Nenhuma liberacao ativa.
                           </Typography>
                         )}
                         <Box
@@ -719,7 +734,7 @@ const WorkSchedulesPage: React.FC = () => {
                           }}
                         >
                           <TextField
-                            label="Liberar até"
+                            label="Liberar ate"
                             type="time"
                             value={overrideEdits[employee.id]?.until ?? ""}
                             onChange={(e) =>
@@ -740,7 +755,7 @@ const WorkSchedulesPage: React.FC = () => {
                             Liberar hoje
                           </Button>
                           <Button variant="outlined" onClick={() => handleClearOverride(employee)}>
-                            Remover liberação
+                            Remover liberacao
                           </Button>
                         </Stack>
                       </Box>

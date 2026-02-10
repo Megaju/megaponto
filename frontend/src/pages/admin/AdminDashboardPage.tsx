@@ -1,1078 +1,679 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
+  Avatar,
   Box,
   Button,
+  Chip,
+  Divider,
   FormControl,
+  Grid,
   InputLabel,
+  LinearProgress,
   MenuItem,
   Paper,
   Select,
   Stack,
-  TextField,
-  Typography,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
-  TableContainer,
-  Divider,
-  Chip,
-  IconButton,
+  TextField,
+  Tooltip,
+  Typography,
 } from "@mui/material";
-import { format } from "date-fns";
-import {
-  adminDashboardService,
-  AdminDashboardResponse,
-  ReprocessLogItem,
-} from "../../services/api/adminDashboard";
+import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
+import DownloadIcon from "@mui/icons-material/Download";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import UploadIcon from "@mui/icons-material/Upload";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as ChartTooltip, Legend } from "recharts";
+import { jsPDF } from "jspdf";
+import { adminDashboardService, AdminDashboardResponse, ReprocessLogItem } from "../../services/api/adminDashboard";
 import { settingsService } from "../../services/api/settings";
+import { useNavigate } from "react-router-dom";
 
-const emptyState: AdminDashboardResponse = {
-  success: true,
-  date: new Date().toISOString(),
-  totals: { employees: 0, punched: 0, late: 0, absent: 0 },
-  periods: {
-    day: { employees: 0, punched: 0, late: 0, absent: 0 },
-    week: { employees: 0, punched: 0, late: 0, absent: 0 },
-    month: { employees: 0, punched: 0, late: 0, absent: 0 },
-  },
-  lists: { punched: [], late: [], absent: [] },
-  series: [],
+type PeriodKey = "day" | "week" | "month";
+
+const formatDate = (value?: string | Date | null) => {
+  if (!value) return "--";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "--";
+  return date.toLocaleDateString("pt-BR");
 };
 
+const formatTime = (value?: string | Date | null) => {
+  if (!value) return "--";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "--";
+  return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+};
+
+const toISODate = (date: Date) => date.toISOString().slice(0, 10);
+
 const AdminDashboardPage: React.FC = () => {
-  const [data, setData] = useState<AdminDashboardResponse>(emptyState);
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [selectedDate, setSelectedDate] = useState(
-    format(new Date(), "yyyy-MM-dd"),
-  );
-  const [rangeStart, setRangeStart] = useState("");
-  const [rangeEnd, setRangeEnd] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("all");
-  const [scheduleFilter, setScheduleFilter] = useState("all");
-  const [logoUrl, setLogoUrl] = useState("");
-  const [logoLoading, setLogoLoading] = useState(false);
-  const [logoError, setLogoError] = useState("");
-  const [reprocessLoading, setReprocessLoading] = useState(false);
+  const [data, setData] = useState<AdminDashboardResponse | null>(null);
+  const [period, setPeriod] = useState<PeriodKey>("day");
+  const [date, setDate] = useState(() => toISODate(new Date()));
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [department, setDepartment] = useState("all");
+  const [scheduleId, setScheduleId] = useState("all");
   const [reprocessLogs, setReprocessLogs] = useState<ReprocessLogItem[]>([]);
-  const [logStart, setLogStart] = useState("");
-  const [logEnd, setLogEnd] = useState("");
-  const [logLoading, setLogLoading] = useState(false);
-  const [logQuery, setLogQuery] = useState("");
-  const [logPage, setLogPage] = useState(1);
-  const [logTotal, setLogTotal] = useState(0);
-  const [logPerPage] = useState(10);
+  const [logsPage, setLogsPage] = useState(1);
+  const [logsTotal, setLogsTotal] = useState(0);
+  const [logsSearch, setLogsSearch] = useState("");
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [reprocessLoading, setReprocessLoading] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState(
+    typeof Notification !== "undefined" ? Notification.permission : "default",
+  );
+  const lastNotificationRef = useRef<string>("");
+  const heroSx = {
+    p: 3,
+    borderRadius: 4,
+    boxShadow: "0 18px 35px rgba(15, 23, 42, 0.08)",
+  };
+  const panelSx = {
+    p: 3,
+    borderRadius: 4,
+    boxShadow: "0 16px 32px rgba(15, 23, 42, 0.06)",
+  };
+  const cardSx = {
+    p: 2,
+    borderRadius: 3,
+    border: "1px solid",
+    borderColor: "divider",
+    bgcolor: "background.paper",
+    boxShadow: "0 12px 24px rgba(15, 23, 42, 0.06)",
+  };
 
-  const load = async (params?: {
-    date?: string;
-    start?: string;
-    end?: string;
-    department?: string;
-    schedule_id?: string;
-  }) => {
+  const loadDashboard = useCallback(async () => {
     try {
       setLoading(true);
-      const resp = await adminDashboardService.get(params);
-      setData(resp);
       setError("");
+      const params: Record<string, string> = { date };
+      if (start && end) {
+        params.start = start;
+        params.end = end;
+      }
+      if (department) params.department = department;
+      if (scheduleId) params.schedule_id = scheduleId;
+      const response = await adminDashboardService.get(params);
+      setData(response);
     } catch (err: any) {
-      setError(err.message || "Erro ao carregar dashboard");
+      setError(err.message || "Erro ao carregar dashboard administrativo.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [date, start, end, department, scheduleId]);
 
-  useEffect(() => {
-    load({
-      date: selectedDate,
-      department: departmentFilter,
-      schedule_id: scheduleFilter,
-    });
-  }, [selectedDate, departmentFilter, scheduleFilter]);
-
-  useEffect(() => {
-    const loadLogo = async () => {
-      try {
-        const resp = await settingsService.get();
-        setLogoUrl(resp.settings.admin_logo_data || "");
-      } catch {
-        setLogoUrl("");
-      }
-    };
-    loadLogo();
-  }, []);
-
-  const loadLogs = async (params?: {
-    start?: string;
-    end?: string;
-    q?: string;
-    page?: number;
-    per_page?: number;
-  }) => {
+  const loadSettings = useCallback(async () => {
     try {
-      setLogLoading(true);
-      const resp = await adminDashboardService.getReprocessLogs(params);
-      setReprocessLogs(resp.logs || []);
-      setLogTotal(resp.meta?.total || 0);
-      if (resp.meta?.page) {
-        setLogPage(resp.meta.page);
-      }
-    } catch {
-      setReprocessLogs([]);
-      setLogTotal(0);
-    } finally {
-      setLogLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadLogs({ page: 1, per_page: logPerPage });
-  }, []);
-
-  const isRangeActive = Boolean(rangeStart && rangeEnd);
-
-  const handleExport = (
-    title: string,
-    rows: AdminDashboardResponse["lists"]["punched"],
-  ) => {
-    const header = ["Nome", "E-mail", "Perfil", "Entrada"];
-    const lines = rows.map((row) => [
-      row.name,
-      row.email,
-      row.role || "-",
-      row.entry_time ? format(new Date(row.entry_time), "HH:mm") : "--:--",
-    ]);
-    const csv =
-      [header, ...lines]
-        .map((line) =>
-          line
-            .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-            .join(";"),
-        )
-        .join("\n") + "\n";
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${title}-${selectedDate}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExportAll = () => {
-    const sections = [
-      { title: "Bateram ponto", rows: data.lists.punched },
-      { title: "Atrasados", rows: data.lists.late },
-      { title: "Ausentes", rows: data.lists.absent },
-    ];
-    const header = ["Nome", "E-mail", "Perfil", "Entrada"];
-    const lines = sections.flatMap((section) => {
-      const rows = section.rows.map((row) => [
-        row.name,
-        row.email,
-        row.role || "-",
-        row.entry_time ? format(new Date(row.entry_time), "HH:mm") : "--:--",
-      ]);
-      return [
-        [`${section.title}`],
-        header,
-        ...rows,
-        [""],
-      ];
-    });
-    const csv =
-      lines
-        .map((line) =>
-          line
-            .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-            .join(";"),
-        )
-        .join("\n") + "\n";
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `dashboard-admin-${selectedDate}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleSaveLogo = async (payload?: string | null) => {
-    try {
-      setLogoLoading(true);
-      setLogoError("");
-      const resp = await settingsService.update({ admin_logo_data: payload ?? logoUrl });
-      setLogoUrl(resp.settings.admin_logo_data || "");
+      const resp = await settingsService.get();
+      setLogoPreview(resp.settings.admin_logo_data || null);
     } catch (err: any) {
-      setLogoError(err.message || "Erro ao salvar logo");
-    } finally {
-      setLogoLoading(false);
+      setError(err.message || "Erro ao carregar configuracoes.");
     }
+  }, []);
+
+  const loadLogs = useCallback(async () => {
+    try {
+      setLogsLoading(true);
+      const resp = await adminDashboardService.getReprocessLogs({
+        page: logsPage,
+        per_page: 10,
+        q: logsSearch || undefined,
+        start: start || undefined,
+        end: end || undefined,
+      });
+      setReprocessLogs(resp.logs);
+      setLogsTotal(resp.meta?.total || 0);
+    } catch (err: any) {
+      setError(err.message || "Erro ao carregar logs de reprocessamento.");
+    } finally {
+      setLogsLoading(false);
+    }
+  }, [logsPage, logsSearch, start, end]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
+
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
+
+  useEffect(() => {
+    if (!data || typeof Notification === "undefined") return;
+    if (notificationPermission !== "granted") return;
+    const late = data.totals?.late || 0;
+    const absent = data.totals?.absent || 0;
+    if (late + absent === 0) return;
+    const signature = `${date}-${late}-${absent}`;
+    if (lastNotificationRef.current === signature) return;
+    lastNotificationRef.current = signature;
+    new Notification("Alertas de atraso e ausencia", {
+      body: `Atrasos: ${late} - Ausencias: ${absent}`,
+    });
+  }, [data, date, notificationPermission]);
+
+  const handleRequestPermission = async () => {
+    if (typeof Notification === "undefined") return;
+    const permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
   };
 
-  const handleLogoFile = (file?: File) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setLogoError("Arquivo inválido. Envie uma imagem.");
-      return;
-    }
-    if (file.size > 1024 * 1024) {
-      setLogoError("Imagem muito grande. Limite: 1MB.");
-      return;
-    }
+  const handleLogoUpload = (file: File) => {
     const reader = new FileReader();
     reader.onload = async () => {
-      const result = String(reader.result || "");
-      setLogoUrl(result);
-      setLogoError("");
-      await handleSaveLogo(result);
+      const result = reader.result ? String(reader.result) : "";
+      if (!result) return;
+      setLogoPreview(result);
+      await settingsService.update({ admin_logo_data: result });
     };
     reader.readAsDataURL(file);
   };
 
-  const handleExportPdf = () => {
-    const periodLabel = data.range
-      ? `${format(new Date(data.range.start), "dd/MM/yyyy")} - ${format(
-          new Date(data.range.end),
-          "dd/MM/yyyy",
-        )}`
-      : format(new Date(data.date), "dd/MM/yyyy");
-
-    const sectionToRows = (title: string, rows: AdminDashboardResponse["lists"]["punched"]) => {
-      const header = "<tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Entrada</th></tr>";
-      const body =
-        rows.length === 0
-          ? `<tr><td colspan="4">Nenhum registro.</td></tr>`
-          : rows
-              .map(
-                (row) =>
-                  `<tr><td>${row.name}</td><td>${row.email}</td><td>${row.role || "-"}</td><td>${
-                    row.entry_time ? format(new Date(row.entry_time), "HH:mm") : "--:--"
-                  }</td></tr>`,
-              )
-              .join("");
-      return `<h3>${title}</h3><table>${header}${body}</table>`;
-    };
-
-    const logoHtml = logoUrl
-      ? `<img src="${logoUrl}" alt="Logo" style="height:48px; margin-bottom: 12px;" />`
-      : "";
-
-    const html = `
-      <html>
-        <head>
-          <title>Dashboard Administrativo</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 24px; color: #1f2933; }
-            h1 { margin: 0 0 8px; }
-            h3 { margin: 24px 0 8px; }
-            .meta { margin-bottom: 16px; color: #52606d; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-            th, td { border: 1px solid #e0e0e0; padding: 8px; text-align: left; font-size: 12px; }
-            th { background: #f5f7f9; }
-            .kpis { display: flex; gap: 16px; margin: 12px 0 20px; }
-            .kpi { padding: 12px 16px; border: 1px solid #e0e0e0; border-radius: 8px; min-width: 120px; }
-            .kpi strong { display: block; font-size: 18px; }
-          </style>
-        </head>
-        <body>
-          ${logoHtml}
-          <h1>Dashboard Administrativo</h1>
-          <div class="meta">Periodo: ${periodLabel}</div>
-          <div class="kpis">
-            <div class="kpi"><strong>${data.totals.employees}</strong> Colaboradores</div>
-            <div class="kpi"><strong>${data.totals.punched}</strong> Batidas</div>
-            <div class="kpi"><strong>${data.totals.late}</strong> Atrasos</div>
-            <div class="kpi"><strong>${data.totals.absent}</strong> Ausentes</div>
-          </div>
-          ${sectionToRows("Bateram ponto", data.lists.punched)}
-          ${sectionToRows("Atrasados", data.lists.late)}
-          ${sectionToRows("Ausentes", data.lists.absent)}
-        </body>
-      </html>
-    `;
-
-    const win = window.open("", "_blank");
-    if (!win) return;
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    win.print();
+  const handleReprocess = async () => {
+    try {
+      setReprocessLoading(true);
+      const payload = start && end ? { start, end } : {};
+      await adminDashboardService.reprocessHours(payload);
+      await loadLogs();
+    } catch (err: any) {
+      setError(err.message || "Erro ao reprocessar banco de horas.");
+    } finally {
+      setReprocessLoading(false);
+    }
   };
-  const renderTable = (
-    title: string,
-    rows: AdminDashboardResponse["lists"]["punched"],
-  ) => (
-    <Paper
-      sx={{
-        p: 2,
-        borderRadius: 3,
-        border: "1px solid rgba(0,0,0,0.05)",
-        boxShadow: "0 12px 30px rgba(0,0,0,0.06)",
-      }}
-    >
-      <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
-        <Typography variant="subtitle1" fontWeight={600}>
-          {title}
-        </Typography>
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={() => handleExport(title, rows)}
-          disabled={rows.length === 0}
-        >
-          Exportar CSV
-        </Button>
-      </Stack>
-      <TableContainer>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Nome</TableCell>
-              <TableCell>E-mail</TableCell>
-              <TableCell>Perfil</TableCell>
-              <TableCell>Entrada</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} align="center">
-                  <Typography variant="body2" color="text.secondary">
-                    Nenhum registro.
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            )}
-            {rows.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell>{row.name}</TableCell>
-                <TableCell>{row.email}</TableCell>
-                <TableCell>{row.role || "-"}</TableCell>
-                <TableCell>
-                  {row.entry_time ? format(new Date(row.entry_time), "HH:mm") : "--:--"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Paper>
-  );
+
+  const exportCSV = () => {
+    if (!data) return;
+    const rows = [
+      ["Tipo", "Nome", "Email", "Perfil", "Horario"],
+      ...data.lists.punched.map((item) => [
+        "Ponto",
+        item.name,
+        item.email,
+        item.role,
+        item.entry_time ? formatTime(item.entry_time) : "--",
+      ]),
+      ...data.lists.late.map((item) => [
+        "Atraso",
+        item.name,
+        item.email,
+        item.role,
+        item.entry_time ? formatTime(item.entry_time) : "--",
+      ]),
+      ...data.lists.absent.map((item) => ["Ausencia", item.name, item.email, item.role, "--"]),
+    ];
+
+    const csv = rows.map((row) => row.map((col) => `"${String(col).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `dashboard-admin-${date}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportPDF = () => {
+    if (!data) return;
+    const doc = new jsPDF();
+    const marginLeft = 14;
+    let y = 16;
+
+    doc.setFontSize(16);
+    doc.text("Dashboard Administrativo", marginLeft, y);
+    y += 8;
+    doc.setFontSize(11);
+    doc.text(`Data de referencia: ${formatDate(date)}`, marginLeft, y);
+    y += 8;
+
+    const totals = data.periods?.[period] || data.totals;
+    doc.text(
+      `Colaboradores: ${totals?.employees ?? 0} | Ponto: ${totals?.punched ?? 0} | Atrasos: ${totals?.late ?? 0} | Ausencias: ${totals?.absent ?? 0}`,
+      marginLeft,
+      y,
+    );
+    y += 10;
+
+    doc.setFontSize(12);
+    doc.text("Atrasos (Top 10)", marginLeft, y);
+    y += 6;
+    doc.setFontSize(10);
+    data.lists.late.slice(0, 10).forEach((item) => {
+      doc.text(`- ${item.name} - ${item.email} (${formatTime(item.entry_time)})`, marginLeft, y);
+      y += 5;
+    });
+    if (data.lists.late.length === 0) {
+      doc.text("Nenhum atraso no periodo.", marginLeft, y);
+      y += 5;
+    }
+
+    y += 4;
+    doc.setFontSize(12);
+    doc.text("Ausencias (Top 10)", marginLeft, y);
+    y += 6;
+    doc.setFontSize(10);
+    data.lists.absent.slice(0, 10).forEach((item) => {
+      doc.text(`- ${item.name} - ${item.email}`, marginLeft, y);
+      y += 5;
+    });
+    if (data.lists.absent.length === 0) {
+      doc.text("Nenhuma ausencia no periodo.", marginLeft, y);
+      y += 5;
+    }
+
+    doc.save(`dashboard-admin-${date}.pdf`);
+  };
+
+  const summaryCards = useMemo(() => {
+    if (!data) return [];
+    const target = data.periods?.[period] || data.totals;
+    return [
+      { label: "Colaboradores", value: target?.employees ?? 0 },
+      { label: "Bateram ponto", value: target?.punched ?? 0 },
+      { label: "Atrasos", value: target?.late ?? 0 },
+      { label: "Ausencias", value: target?.absent ?? 0 },
+    ];
+  }, [data, period]);
+
+  const chartData = useMemo(() => {
+    if (!data?.series) return [];
+    return data.series.map((item) => ({
+      date: formatDate(item.date),
+      Ponto: item.punched,
+      Atraso: item.late,
+      Ausencia: item.absent,
+    }));
+  }, [data]);
+
+  const logsPages = Math.max(Math.ceil(logsTotal / 10), 1);
 
   return (
     <Box sx={{ width: "100%", maxWidth: 1400, mx: "auto" }}>
       <Stack spacing={3}>
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="h6" fontWeight={600}>
-            Dashboard Administrativo
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Resumo do dia ({format(new Date(data.date), "dd/MM/yyyy")})
-          </Typography>
-          {error && (
-            <Typography variant="body2" color="error" mt={1}>
-              {error}
-            </Typography>
-          )}
+        <Paper sx={heroSx}>
+          <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2}>
+            <Stack direction="row" spacing={2} alignItems="center">
+              <Avatar sx={{ bgcolor: "primary.main", width: 52, height: 52, fontWeight: 700 }}>
+                AD
+              </Avatar>
+              <Box>
+                <Typography variant="h6" fontWeight={700}>
+                  Dashboard administrativo
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Visao geral de atrasos, ausencias e registros.
+                </Typography>
+              </Box>
+            </Stack>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Button variant="text" onClick={() => navigate("/")}>
+                Voltar
+              </Button>
+              <Tooltip title="Atualizar dados">
+                <Button variant="outlined" onClick={loadDashboard} startIcon={<RefreshIcon />}>
+                  Atualizar
+                </Button>
+              </Tooltip>
+            </Stack>
+          </Stack>
         </Paper>
 
-        <Paper sx={{ p: 3 }}>
-          <Stack
-            direction={{ xs: "column", md: "row" }}
-            spacing={2}
-            alignItems={{ xs: "stretch", md: "center" }}
-          >
-            <TextField
-              label="Data"
-              type="date"
-              value={selectedDate}
-              onChange={(event) => setSelectedDate(event.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={{ maxWidth: 220 }}
-            />
-            <Button variant="outlined" onClick={() => setSelectedDate(format(new Date(), "yyyy-MM-dd"))}>
-              Hoje
-            </Button>
-            <Button
-              variant="contained"
-              onClick={() =>
-                load({
-                  date: selectedDate,
-                  department: departmentFilter,
-                  schedule_id: scheduleFilter,
-                })
-              }
-              disabled={loading}
-            >
-              Atualizar
-            </Button>
-            <Box sx={{ flex: 1 }} />
-          </Stack>
-          <Divider sx={{ my: 2 }} />
-          <Stack
-            direction={{ xs: "column", md: "row" }}
-            spacing={2}
-            alignItems={{ xs: "stretch", md: "center" }}
-          >
-            <FormControl sx={{ minWidth: 220 }}>
-              <InputLabel>Departamento</InputLabel>
-              <Select
-                label="Departamento"
-                value={departmentFilter}
-                onChange={(event) => setDepartmentFilter(event.target.value)}
-              >
-                <MenuItem value="all">Todos</MenuItem>
-                {(data.filters?.departments || []).map((dept) => (
-                  <MenuItem key={dept} value={dept}>
-                    {dept}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControl sx={{ minWidth: 220 }}>
-              <InputLabel>Escala</InputLabel>
-              <Select
-                label="Escala"
-                value={scheduleFilter}
-                onChange={(event) => setScheduleFilter(event.target.value)}
-              >
-                <MenuItem value="all">Todas</MenuItem>
-                {(data.filters?.schedules || []).map((schedule) => (
-                  <MenuItem key={schedule.id} value={schedule.id}>
-                    {schedule.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Stack>
-          <Divider sx={{ my: 2 }} />
-          <Stack
-            direction={{ xs: "column", md: "row" }}
-            spacing={2}
-            alignItems={{ xs: "stretch", md: "center" }}
-          >
-            <TextField
-              label="Inicio"
-              type="date"
-              value={rangeStart}
-              onChange={(event) => setRangeStart(event.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={{ maxWidth: 220 }}
-            />
-            <TextField
-              label="Fim"
-              type="date"
-              value={rangeEnd}
-              onChange={(event) => setRangeEnd(event.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={{ maxWidth: 220 }}
-            />
-            <Button
-              variant="contained"
-              onClick={() =>
-                load({
-                  start: rangeStart,
-                  end: rangeEnd,
-                  date: selectedDate,
-                  department: departmentFilter,
-                  schedule_id: scheduleFilter,
-                })
-              }
-              disabled={!isRangeActive || loading}
-            >
-              Aplicar intervalo
-            </Button>
-            <Button
-              variant="outlined"
-              onClick={() => {
-                setRangeStart("");
-                setRangeEnd("");
-                load({
-                  date: selectedDate,
-                  department: departmentFilter,
-                  schedule_id: scheduleFilter,
-                });
-              }}
-              disabled={loading}
-            >
-              Limpar intervalo
-            </Button>
-            {isRangeActive && data.range && (
-              <Chip
-                color="success"
-                label={`Periodo: ${format(new Date(data.range.start), "dd/MM")} - ${format(new Date(data.range.end), "dd/MM")}`}
+        {error && <Alert severity="error">{error}</Alert>}
+        {loading && <LinearProgress />}
+
+        <Paper sx={panelSx}>
+          <Grid container spacing={2} alignItems="center">
+            <Grid size={{ xs: 12, md: 2 }}>
+              <TextField
+                label="Data"
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                fullWidth
+                InputLabelProps={{ shrink: true }}
               />
-            )}
-          </Stack>
+            </Grid>
+            <Grid size={{ xs: 12, md: 2 }}>
+              <TextField
+                label="Inicio"
+                type="date"
+                value={start}
+                onChange={(event) => setStart(event.target.value)}
+                fullWidth
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, md: 2 }}>
+              <TextField
+                label="Fim"
+                type="date"
+                value={end}
+                onChange={(event) => setEnd(event.target.value)}
+                fullWidth
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, md: 2 }}>
+              <FormControl fullWidth>
+                <InputLabel>Departamento</InputLabel>
+                <Select
+                  label="Departamento"
+                  value={department}
+                  onChange={(event) => setDepartment(event.target.value)}
+                >
+                  <MenuItem value="all">Todos</MenuItem>
+                  {data?.filters?.departments?.map((dep) => (
+                    <MenuItem key={dep} value={dep}>
+                      {dep}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid size={{ xs: 12, md: 2 }}>
+              <FormControl fullWidth>
+                <InputLabel>Escala</InputLabel>
+                <Select
+                  label="Escala"
+                  value={scheduleId}
+                  onChange={(event) => setScheduleId(event.target.value)}
+                >
+                  <MenuItem value="all">Todas</MenuItem>
+                  {data?.filters?.schedules?.map((item) => (
+                    <MenuItem key={item.id} value={item.id}>
+                      {item.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid size={{ xs: 12, md: 1 }}>
+              <FormControl fullWidth>
+                <InputLabel>Periodo</InputLabel>
+                <Select
+                  label="Periodo"
+                  value={period}
+                  onChange={(event) => setPeriod(event.target.value as PeriodKey)}
+                >
+                  <MenuItem value="day">Dia</MenuItem>
+                  <MenuItem value="week">Semana</MenuItem>
+                  <MenuItem value="month">Mes</MenuItem>
+                </Select>
+              </FormControl>
+            </Grid>
+          </Grid>
+
           <Stack direction={{ xs: "column", md: "row" }} spacing={2} mt={2}>
-            <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ flex: 1 }}>
-              <Button variant="outlined" component="label" disabled={logoLoading}>
-                Enviar logo
-                <input
-                  type="file"
-                  hidden
-                  accept="image/*"
-                  onChange={(event) => handleLogoFile(event.target.files?.[0])}
-                />
-              </Button>
-              {logoUrl && (
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <img
-                    src={logoUrl}
-                    alt="Logo"
-                    style={{ height: 40, borderRadius: 6 }}
-                  />
-                  <IconButton
-                    aria-label="Remover logo"
-                    onClick={async () => {
-                      setLogoUrl("");
-                      await handleSaveLogo(null);
-                    }}
-                    size="small"
-                  >
-                    ✕
-                  </IconButton>
-                </Stack>
-              )}
-              {logoError && (
-                <Typography variant="caption" color="error">
-                  {logoError}
-                </Typography>
-              )}
-            </Stack>
+            <Button variant="contained" onClick={exportCSV} startIcon={<DownloadIcon />}>
+              Exportar CSV
+            </Button>
+            <Button variant="outlined" onClick={exportPDF} startIcon={<DownloadIcon />}>
+              Exportar PDF
+            </Button>
             <Button
               variant="outlined"
-              onClick={async () => {
-                const ok = window.confirm(
-                  "Reprocessar banco de horas pode levar alguns minutos. Deseja continuar?",
-                );
-                if (!ok) return;
-                try {
-                  setReprocessLoading(true);
-                  await adminDashboardService.reprocessHours(
-                    isRangeActive ? { start: rangeStart, end: rangeEnd } : undefined,
-                  );
-                  await loadLogs();
-                } finally {
-                  setReprocessLoading(false);
-                }
-              }}
+              onClick={handleReprocess}
               disabled={reprocessLoading}
+              startIcon={<RefreshIcon />}
             >
               {reprocessLoading ? "Reprocessando..." : "Reprocessar banco de horas"}
             </Button>
-            <Button variant="outlined" onClick={handleExportAll} disabled={loading}>
-              Exportar tudo (CSV)
+            <Button variant="outlined" onClick={handleRequestPermission} startIcon={<NotificationsActiveIcon />}>
+              {notificationPermission === "granted" ? "Notificacoes ativas" : "Ativar notificacoes"}
             </Button>
-            <Button
-              variant="contained"
-              onClick={() => handleExportPdf()}
-              disabled={loading}
-            >
-              Exportar PDF
+            <Button variant="outlined" component="label" startIcon={<UploadIcon />}>
+              Enviar logo
+              <input
+                hidden
+                type="file"
+                accept="image/*"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) handleLogoUpload(file);
+                }}
+              />
             </Button>
+            {logoPreview && <Chip label="Logo carregada" color="success" variant="outlined" />}
           </Stack>
         </Paper>
 
-        <Paper sx={{ p: 3 }}>
-          <Stack spacing={2}>
-            <Typography variant="subtitle1" fontWeight={600}>
-              Resumo por periodo
-            </Typography>
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
-                gap: 2,
-              }}
-            >
-              {[
-                { label: "Hoje", key: "day" },
-                { label: "Semana", key: "week" },
-                { label: "Mes", key: "month" },
-              ].map((period) => {
-                const stats = data.periods?.[period.key as "day" | "week" | "month"] || data.totals;
-                return (
-                  <Paper
-                    key={period.label}
-                    sx={{
-                      p: 2,
-                      borderRadius: 3,
-                      border: "1px solid rgba(0,0,0,0.05)",
-                      boxShadow: "0 10px 24px rgba(0,0,0,0.06)",
-                    }}
-                  >
-                    <Typography variant="subtitle2" color="text.secondary">
-                      {period.label}
-                    </Typography>
-                    <Stack direction="row" spacing={2} mt={1}>
-                      <Box>
-                        <Typography variant="h6" fontWeight={600}>
-                          {loading ? "--" : stats.punched}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Batidas
-                        </Typography>
-                      </Box>
-                      <Box>
-                        <Typography variant="h6" fontWeight={600}>
-                          {loading ? "--" : stats.late}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Atrasos
-                        </Typography>
-                      </Box>
-                      <Box>
-                        <Typography variant="h6" fontWeight={600}>
-                          {loading ? "--" : stats.absent}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Ausentes
-                        </Typography>
-                      </Box>
-                    </Stack>
-                  </Paper>
-                );
-              })}
-            </Box>
-          </Stack>
-        </Paper>
-
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "repeat(4, 1fr)" },
-            gap: 2,
-          }}
-        >
-          {[
-            { label: "Colaboradores", value: data.totals.employees },
-            { label: "Bateram ponto", value: data.totals.punched },
-            { label: "Atrasados", value: data.totals.late },
-            { label: "Ausentes", value: data.totals.absent },
-          ].map((item) => (
-            <Paper
-              key={item.label}
-              sx={{
-                p: 3,
-                textAlign: "center",
-                borderRadius: 3,
-                border: "1px solid rgba(0,0,0,0.04)",
-                boxShadow: "0 12px 30px rgba(0,0,0,0.08)",
-                transition: "transform 0.2s ease, box-shadow 0.2s ease",
-                "&:hover": {
-                  transform: "translateY(-2px)",
-                  boxShadow: "0 18px 40px rgba(0,0,0,0.12)",
-                },
-              }}
-            >
-              <Typography variant="h5" fontWeight={600}>
-                {loading ? "--" : item.value}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {item.label}
-              </Typography>
-            </Paper>
+        <Grid container spacing={2}>
+          {summaryCards.map((card) => (
+            <Grid size={{ xs: 12, md: 3 }} key={card.label}>
+              <Paper sx={cardSx}>
+                <Typography variant="caption" color="text.secondary">
+                  {card.label}
+                </Typography>
+                <Typography variant="h5" fontWeight={700}>
+                  {card.value}
+                </Typography>
+              </Paper>
+            </Grid>
           ))}
-        </Box>
+        </Grid>
 
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
-            gap: 2,
-          }}
-        >
-          {renderTable("Bateram ponto hoje", data.lists.punched)}
-          {renderTable("Atrasados", data.lists.late)}
-          {renderTable("Ausentes", data.lists.absent)}
-        </Box>
-
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="subtitle1" fontWeight={600} mb={2}>
-            Resumo dos ultimos 7 dias
-          </Typography>
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", md: "repeat(7, 1fr)" },
-              gap: 1.5,
-              alignItems: "end",
-            }}
-          >
-            {(data.series || []).map((point) => {
-              const total = Math.max(point.punched, point.late, point.absent, 1);
-              return (
-                <Box key={point.date}>
-                  <Stack spacing={0.5} alignItems="center">
-                    <Box
-                      sx={{
-                        width: "100%",
-                        height: 80,
-                        borderRadius: 2,
-                        backgroundColor: "rgba(0, 149, 48, 0.08)",
-                        display: "flex",
-                        alignItems: "flex-end",
-                        justifyContent: "center",
-                        p: 1,
-                      }}
-                    >
-                      <Stack direction="row" spacing={0.5} alignItems="flex-end">
-                        {[
-                          { value: point.punched, color: "rgba(0, 149, 48, 0.9)" },
-                          { value: point.late, color: "rgba(255, 152, 0, 0.9)" },
-                          { value: point.absent, color: "rgba(244, 67, 54, 0.9)" },
-                        ].map((bar, index) => (
-                          <Box
-                            key={index}
-                            sx={{
-                              width: 8,
-                              height: `${Math.max((bar.value / total) * 60, 6)}px`,
-                              borderRadius: 2,
-                              backgroundColor: bar.color,
-                              transition: "height 0.3s ease",
-                            }}
-                          />
-                        ))}
-                      </Stack>
-                    </Box>
-                    <Typography variant="caption" color="text.secondary">
-                      {format(new Date(point.date), "dd/MM")}
-                    </Typography>
-                  </Stack>
-                </Box>
-              );
-            })}
-          </Box>
-          <Divider sx={{ my: 2 }} />
-          <Stack direction="row" spacing={2}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "rgba(0, 149, 48, 0.9)" }} />
-              <Typography variant="caption">Batidas</Typography>
-            </Stack>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "rgba(255, 152, 0, 0.9)" }} />
-              <Typography variant="caption">Atrasos</Typography>
-            </Stack>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "rgba(244, 67, 54, 0.9)" }} />
-              <Typography variant="caption">Ausentes</Typography>
-            </Stack>
-          </Stack>
-        </Paper>
-
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "repeat(2, 1fr)" },
-            gap: 2,
-          }}
-        >
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="subtitle1" fontWeight={600} mb={2}>
-              Ranking de atrasos
-            </Typography>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Nome</TableCell>
-                  <TableCell>E-mail</TableCell>
-                  <TableCell align="right">Qtde</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {(data.rankings?.late || []).length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={3} align="center">
-                      <Typography variant="body2" color="text.secondary">
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, md: 8 }}>
+            <Paper sx={panelSx}>
+              <Typography variant="subtitle1" fontWeight={600} mb={2}>
+                Panorama do periodo
+              </Typography>
+              {chartData.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  Sem dados para o periodo selecionado.
+                </Typography>
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <BarChart data={chartData}>
+                    <XAxis dataKey="date" />
+                    <YAxis allowDecimals={false} />
+                    <ChartTooltip />
+                    <Legend />
+                    <Bar dataKey="Ponto" fill="#1b8f3a" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="Atraso" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="Ausencia" fill="#ef4444" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </Paper>
+          </Grid>
+          <Grid size={{ xs: 12, md: 4 }}>
+            <Paper sx={{ ...panelSx, height: "100%" }}>
+              <Typography variant="subtitle1" fontWeight={600} mb={2}>
+                Alertas do dia
+              </Typography>
+              <Stack spacing={2}>
+                <Box>
+                  <Typography variant="body2" color="text.secondary" mb={1}>
+                    Atrasos
+                  </Typography>
+                  <Stack spacing={1}>
+                    {data?.lists?.late?.slice(0, 6).map((item) => (
+                      <Chip
+                        key={item.id}
+                        label={`${item.name} - ${formatTime(item.entry_time)}`}
+                        color="warning"
+                        variant="outlined"
+                      />
+                    ))}
+                    {data && data.lists.late.length === 0 && (
+                      <Typography variant="caption" color="text.secondary">
                         Nenhum atraso no periodo.
                       </Typography>
-                    </TableCell>
-                  </TableRow>
-                )}
-                {(data.rankings?.late || []).map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell>{row.name}</TableCell>
-                    <TableCell>{row.email}</TableCell>
-                    <TableCell align="right">{row.count}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Paper>
+                    )}
+                  </Stack>
+                </Box>
+                <Divider />
+                <Box>
+                  <Typography variant="body2" color="text.secondary" mb={1}>
+                    Ausencias
+                  </Typography>
+                  <Stack spacing={1}>
+                    {data?.lists?.absent?.slice(0, 6).map((item) => (
+                      <Chip key={item.id} label={item.name} color="error" variant="outlined" />
+                    ))}
+                    {data && data.lists.absent.length === 0 && (
+                      <Typography variant="caption" color="text.secondary">
+                        Nenhuma ausencia no periodo.
+                      </Typography>
+                    )}
+                  </Stack>
+                </Box>
+              </Stack>
+            </Paper>
+          </Grid>
+        </Grid>
 
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="subtitle1" fontWeight={600} mb={2}>
-              Ranking de ausencias
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Paper sx={panelSx}>
+              <Typography variant="subtitle1" fontWeight={600} mb={2}>
+                Colaboradores que bateram ponto
+              </Typography>
+              <Stack spacing={1}>
+                {data?.lists?.punched?.map((item) => (
+                  <Stack key={item.id} direction="row" justifyContent="space-between">
+                    <Typography variant="body2">{item.name}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {formatTime(item.entry_time)}
+                    </Typography>
+                  </Stack>
+                ))}
+                {data && data.lists.punched.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    Nenhum registro encontrado.
+                  </Typography>
+                )}
+              </Stack>
+            </Paper>
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Paper sx={panelSx}>
+              <Typography variant="subtitle1" fontWeight={600} mb={2}>
+                Rankings do periodo
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Top atrasos
+              </Typography>
+              <Stack spacing={1} mb={2}>
+                {data?.rankings?.late?.map((item) => (
+                  <Stack key={item.id} direction="row" justifyContent="space-between">
+                    <Typography variant="body2">{item.name}</Typography>
+                    <Chip label={`${item.count}x`} size="small" color="warning" />
+                  </Stack>
+                ))}
+                {data && data.rankings?.late?.length === 0 && (
+                  <Typography variant="caption" color="text.secondary">
+                    Nenhum atraso registrado.
+                  </Typography>
+                )}
+              </Stack>
+              <Typography variant="body2" color="text.secondary">
+                Top ausencias
+              </Typography>
+              <Stack spacing={1}>
+                {data?.rankings?.absent?.map((item) => (
+                  <Stack key={item.id} direction="row" justifyContent="space-between">
+                    <Typography variant="body2">{item.name}</Typography>
+                    <Chip label={`${item.count}x`} size="small" color="error" />
+                  </Stack>
+                ))}
+                {data && data.rankings?.absent?.length === 0 && (
+                  <Typography variant="caption" color="text.secondary">
+                    Nenhuma ausencia registrada.
+                  </Typography>
+                )}
+              </Stack>
+            </Paper>
+          </Grid>
+        </Grid>
+
+        <Paper sx={panelSx}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+            <Typography variant="subtitle1" fontWeight={600}>
+              Log de reprocessamentos
             </Typography>
+            <TextField
+              label="Buscar"
+              value={logsSearch}
+              onChange={(event) => {
+                setLogsPage(1);
+                setLogsSearch(event.target.value);
+              }}
+              size="small"
+            />
+          </Stack>
+          {logsLoading ? (
+            <LinearProgress />
+          ) : (
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Nome</TableCell>
-                  <TableCell>E-mail</TableCell>
-                  <TableCell align="right">Qtde</TableCell>
+                  <TableCell>Responsavel</TableCell>
+                  <TableCell>Periodo</TableCell>
+                  <TableCell align="right">Atualizacoes</TableCell>
+                  <TableCell>Executado em</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {(data.rankings?.absent || []).length === 0 && (
+                {reprocessLogs.map((log) => (
+                  <TableRow key={log.id}>
+                    <TableCell>{log.user?.name || "Sistema"}</TableCell>
+                    <TableCell>
+                      {formatDate(log.start_at)} - {formatDate(log.end_at)}
+                    </TableCell>
+                    <TableCell align="right">{log.updated_count}</TableCell>
+                    <TableCell>{formatDate(log.created_at)}</TableCell>
+                  </TableRow>
+                ))}
+                {reprocessLogs.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={3} align="center">
+                    <TableCell colSpan={4}>
                       <Typography variant="body2" color="text.secondary">
-                        Nenhuma ausencia no periodo.
+                        Nenhum log disponivel.
                       </Typography>
                     </TableCell>
                   </TableRow>
                 )}
-                {(data.rankings?.absent || []).map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell>{row.name}</TableCell>
-                    <TableCell>{row.email}</TableCell>
-                    <TableCell align="right">{row.count}</TableCell>
-                  </TableRow>
-                ))}
               </TableBody>
             </Table>
-          </Paper>
-        </Box>
-
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="subtitle1" fontWeight={600} mb={2}>
-            Log de reprocessamento do banco de horas
-          </Typography>
-          <Stack direction={{ xs: "column", md: "row" }} spacing={2} mb={2}>
-            <TextField
-              label="Início"
-              type="date"
-              value={logStart}
-              onChange={(event) => setLogStart(event.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={{ maxWidth: 220 }}
-            />
-            <TextField
-              label="Fim"
-              type="date"
-              value={logEnd}
-              onChange={(event) => setLogEnd(event.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={{ maxWidth: 220 }}
-            />
-            <TextField
-              label="Buscar (nome ou email)"
-              value={logQuery}
-              onChange={(event) => setLogQuery(event.target.value)}
-              sx={{ minWidth: 240 }}
-            />
-            <Button
-              variant="outlined"
-              onClick={() =>
-                loadLogs({
-                  start: logStart,
-                  end: logEnd,
-                  q: logQuery,
-                  page: 1,
-                  per_page: logPerPage,
-                })
-              }
-              disabled={logLoading || !logStart || !logEnd}
-            >
-              Filtrar
-            </Button>
-            <Button
-              variant="text"
-              onClick={() => {
-                setLogStart("");
-                setLogEnd("");
-                setLogQuery("");
-                loadLogs({ page: 1, per_page: logPerPage });
-              }}
-              disabled={logLoading}
-            >
-              Limpar
-            </Button>
-            <Box sx={{ flex: 1 }} />
-            <Button
-              variant="outlined"
-              onClick={() => {
-                const header = ["Data/Hora", "Periodo", "Executado por", "Atualizados"];
-                const lines = reprocessLogs.map((log) => [
-                  log.created_at
-                    ? format(new Date(log.created_at), "dd/MM/yyyy HH:mm")
-                    : "--",
-                  `${format(new Date(log.start_at), "dd/MM/yyyy")} - ${format(
-                    new Date(log.end_at),
-                    "dd/MM/yyyy",
-                  )}`,
-                  log.user?.name || "Sistema",
-                  String(log.updated_count),
-                ]);
-                const csv =
-                  [header, ...lines]
-                    .map((line) =>
-                      line
-                        .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-                        .join(";"),
-                    )
-                    .join("\n") + "\n";
-                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = `log-reprocessamento-${format(new Date(), "yyyy-MM-dd")}.csv`;
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                URL.revokeObjectURL(url);
-              }}
-              disabled={reprocessLogs.length === 0}
-            >
-              Exportar CSV
-            </Button>
-            <Button
-              variant="contained"
-              onClick={() => {
-                const html = `
-                  <html>
-                    <head>
-                      <title>Log de Reprocessamento</title>
-                      <style>
-                        body { font-family: Arial, sans-serif; padding: 24px; color: #1f2933; }
-                        h1 { margin: 0 0 16px; }
-                        table { width: 100%; border-collapse: collapse; }
-                        th, td { border: 1px solid #e0e0e0; padding: 8px; text-align: left; font-size: 12px; }
-                        th { background: #f5f7f9; }
-                      </style>
-                    </head>
-                    <body>
-                      <h1>Log de Reprocessamento do Banco de Horas</h1>
-                      <table>
-                        <tr>
-                          <th>Data/Hora</th>
-                          <th>Periodo</th>
-                          <th>Executado por</th>
-                          <th>Atualizados</th>
-                        </tr>
-                        ${
-                          reprocessLogs.length === 0
-                            ? "<tr><td colspan=\"4\">Nenhum registro.</td></tr>"
-                            : reprocessLogs
-                                .map(
-                                  (log) => `
-                                    <tr>
-                                      <td>${
-                                        log.created_at
-                                          ? format(new Date(log.created_at), "dd/MM/yyyy HH:mm")
-                                          : "--"
-                                      }</td>
-                                      <td>${format(new Date(log.start_at), "dd/MM/yyyy")} - ${format(
-                                        new Date(log.end_at),
-                                        "dd/MM/yyyy",
-                                      )}</td>
-                                      <td>${log.user?.name || "Sistema"}</td>
-                                      <td>${log.updated_count}</td>
-                                    </tr>
-                                  `,
-                                )
-                                .join("")
-                        }
-                      </table>
-                    </body>
-                  </html>
-                `;
-                const win = window.open("", "_blank");
-                if (!win) return;
-                win.document.open();
-                win.document.write(html);
-                win.document.close();
-                win.focus();
-                win.print();
-              }}
-              disabled={reprocessLogs.length === 0}
-            >
-              Exportar PDF
-            </Button>
-          </Stack>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Data/Hora</TableCell>
-                <TableCell>Periodo</TableCell>
-                <TableCell>Executado por</TableCell>
-                <TableCell align="right">Atualizados</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {reprocessLogs.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} align="center">
-                    <Typography variant="body2" color="text.secondary">
-                      Nenhum reprocessamento registrado.
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-              {reprocessLogs.map((log) => (
-                <TableRow key={log.id}>
-                  <TableCell>
-                    {log.created_at
-                      ? format(new Date(log.created_at), "dd/MM/yyyy HH:mm")
-                      : "--"}
-                  </TableCell>
-                  <TableCell>
-                    {format(new Date(log.start_at), "dd/MM/yyyy")} -{" "}
-                    {format(new Date(log.end_at), "dd/MM/yyyy")}
-                  </TableCell>
-                  <TableCell>{log.user?.name || "Sistema"}</TableCell>
-                  <TableCell align="right">{log.updated_count}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          )}
           <Stack direction="row" justifyContent="space-between" alignItems="center" mt={2}>
             <Typography variant="caption" color="text.secondary">
-              {logTotal > 0
-                ? `Total: ${logTotal} · Página ${logPage}`
-                : "Sem registros"}
+              Pagina {logsPage} de {logsPages}
             </Typography>
             <Stack direction="row" spacing={1}>
               <Button
                 variant="outlined"
                 size="small"
-                onClick={() =>
-                  loadLogs({
-                    start: logStart,
-                    end: logEnd,
-                    q: logQuery,
-                    page: Math.max(logPage - 1, 1),
-                    per_page: logPerPage,
-                  })
-                }
-                disabled={logLoading || logPage <= 1}
+                disabled={logsPage <= 1}
+                onClick={() => setLogsPage((prev) => Math.max(prev - 1, 1))}
               >
                 Anterior
               </Button>
               <Button
                 variant="outlined"
                 size="small"
-                onClick={() =>
-                  loadLogs({
-                    start: logStart,
-                    end: logEnd,
-                    q: logQuery,
-                    page: logPage + 1,
-                    per_page: logPerPage,
-                  })
-                }
-                disabled={logLoading || logPage * logPerPage >= logTotal}
+                disabled={logsPage >= logsPages}
+                onClick={() => setLogsPage((prev) => Math.min(prev + 1, logsPages))}
               >
-                Próxima
+                Proxima
               </Button>
             </Stack>
           </Stack>
